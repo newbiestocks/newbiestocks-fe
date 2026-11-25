@@ -1,0 +1,34 @@
+/* NewbieStocks custom SweetAlert theme. Mengikuti token global light/dark. */
+.swal2-container{z-index:20000!important;padding:16px!important}
+.swal2-container .ns-alert-popup{width:min(440px,calc(100vw - 32px));padding:26px 24px 22px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:0 24px 70px rgba(2,6,23,.22)}
+.swal2-container .ns-alert-title{margin:2px 0 0;color:var(--ink);font-size:1.12rem;font-weight:750;letter-spacing:-.025em}
+.swal2-container .ns-alert-message{margin:8px 0 0;color:var(--muted);font-size:.88rem;line-height:1.55}
+.swal2-container .swal2-icon{margin:4px auto 14px;border-width:2px}
+.swal2-container .swal2-icon.swal2-success{border-color:#16a34a;color:#16a34a}
+.swal2-container .swal2-icon.swal2-error{border-color:#dc2626;color:#dc2626}
+.swal2-container .swal2-icon.swal2-warning{border-color:#d97706;color:#d97706}
+.swal2-container .swal2-icon.swal2-info{border-color:#0891b2;color:#0891b2}
+.swal2-container .swal2-icon.swal2-question{border-color:#3b82f6;color:#3b82f6}
+.swal2-container .ns-alert-actions{gap:8px;margin:22px 0 0}
+.swal2-container .ns-alert-button{min-height:38px;padding:9px 16px;border:1px solid transparent;border-radius:9px;font-family:inherit;font-size:.84rem;font-weight:600;line-height:1.2;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.swal2-container .ns-alert-button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.swal2-container .ns-alert-button:active{transform:translateY(1px)}
+.swal2-container .ns-alert-button-primary{background:var(--blue);color:var(--button-text)}
+.swal2-container .ns-alert-button-primary:hover{filter:brightness(.94)}
+.swal2-container .ns-alert-button-secondary{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.swal2-container .ns-alert-button-secondary:hover{background:var(--app-bg)}
+.swal2-container .ns-alert-button-danger{background:#dc2626;color:#fff}
+.swal2-container .ns-alert-close{color:var(--muted);border-radius:8px}
+.swal2-container .ns-alert-input{width:100%;height:40px;margin:14px 0 0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:.88rem;font-weight:400;box-shadow:none}
+.swal2-container .ns-alert-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 16%,transparent)}
+.swal2-container .ns-alert-validation{margin:8px 0 0;border:0;background:transparent;color:var(--error);font-size:.78rem}
+.swal2-container .ns-alert-toast{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:min(390px,calc(100vw - 32px));padding:15px 16px;border-radius:13px}
+.swal2-container .ns-alert-toast .swal2-icon{width:28px;height:28px;margin:0;border-width:2px;font-size:1rem}
+.swal2-container .ns-alert-toast .swal2-icon .swal2-icon-content{font-size:1.1rem}
+.swal2-container .ns-alert-toast .ns-alert-title{font-size:.86rem;line-height:1.35}
+.swal2-container .ns-alert-toast .ns-alert-message{grid-column:2;margin:2px 0 0;font-size:.77rem;line-height:1.4}
+.swal2-container .ns-alert-toast .swal2-close{grid-column:3;grid-row:1/3;align-self:start;font-size:1.2rem}
+.swal2-container .ns-alert-toast .swal2-timer-progress-bar{height:3px;background:var(--blue);opacity:.65}
+.swal2-backdrop-show{background:rgba(2,6,23,.48)!important;backdrop-filter:blur(3px)}
+@media(max-width:480px){.swal2-container{padding:12px!important}.swal2-container .ns-alert-popup{padding:22px 18px 18px;border-radius:15px}.swal2-container .ns-alert-toast{width:calc(100vw - 24px);padding:12px}}
+@media(prefers-reduced-motion:reduce){.swal2-container .ns-alert-button{transition:none}}

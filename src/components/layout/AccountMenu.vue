@@ -1,9 +1,8 @@
 <script setup>
-// Menu akun di header: ringkasan akun, pintasan konfigurasi akun, dan keluar.
-// Komponen hanya menampilkan data dari props dan mengirim 'logout'; proses keluar ada di layout.
+// Dropdown pengguna menyediakan pintasan keamanan akun dan aksi keluar.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDown, Settings, LogOut } from 'lucide-vue-next'
+import { ChevronDown, ShieldCheck, LogOut } from 'lucide-vue-next'
 const props = defineProps({ user: { type: Object, default: null } })
 const emit = defineEmits(['logout'])
 const route = useRoute()
@@ -24,9 +23,9 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', onPointer); 
       <span class="topbar-user">{{ user?.email || 'Memuat akun...' }}</span>
       <ChevronDown class="account-chevron" :class="{ flipped: open }" :size="16" aria-hidden="true" />
     </button>
-    <div v-if="open" class="account-popover" role="menu" aria-label="Menu akun">
+    <div v-if="open" class="account-popover" role="menu" aria-label="Menu pengguna">
       <div class="account-popover-head"><strong>{{ user?.email || 'Akun' }}</strong><small>{{ roles }}</small></div>
-      <RouterLink to="/account" role="menuitem" class="account-item"><Settings :size="17" aria-hidden="true" />Konfigurasi akun</RouterLink>
+      <RouterLink to="/account" role="menuitem" class="account-item"><ShieldCheck :size="17" aria-hidden="true" />Keamanan Akun</RouterLink>
       <button type="button" role="menuitem" class="account-item account-logout" @click="logout"><LogOut :size="17" aria-hidden="true" />Keluar</button>
     </div>
   </div>

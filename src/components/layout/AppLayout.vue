@@ -7,7 +7,7 @@ import { auth } from '../../services/auth'
 import { useSessionStore } from '../../stores/session'
 import NotificationBell from '../notification/NotificationBell.vue'
 import AccountMenu from './AccountMenu.vue'
-import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
+import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
@@ -29,9 +29,9 @@ const navigation = computed(() => [
   { path:'/risk', label:'Kalkulator Risiko', icon:ShieldCheck },
   { path:'/paper', label:'Paper Trading', icon:FlaskConical },
   { path:'/backtests', label:'Backtest', icon:ChartNoAxesCombined },
+  { path:'/intelligence', label:'Market Intelligence', icon:BrainCircuit, permission:'market.view' },
   { path:'/news', label:'Berita', icon:Newspaper },
   { path:'/calendar', label:'Kalender Ekonomi', icon:CalendarDays },
-  { path:'/account', label:'Keamanan Akun', icon:Settings },
   { path:'/source-settings', label:'Sumber Data', icon:Database },
   { path:'/source-comparison', label:'Perbandingan Sumber', icon:GitCompareArrows },
   { path:'/users', label:'Pengguna dan Role', icon:UsersRound, permission:'user.view' },

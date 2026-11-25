@@ -1,10 +1,118 @@
-// Semua konfirmasi menggunakan SweetAlert dengan tombol konsisten.
+// Satu pintu notifikasi aplikasi agar seluruh halaman memakai tampilan konsisten.
 import Swal from 'sweetalert2'
-export function confirmAction(title, text, confirmButtonText) {
-  return Swal.fire({ title, text, icon: 'question', showCancelButton: true, confirmButtonText, cancelButtonText: 'Batal' })
+import './alert.css'
+
+const palette = {
+  success: '#16a34a',
+  error: '#dc2626',
+  warning: '#d97706',
+  info: '#0891b2',
+  question: '#3b82f6',
 }
-export function showSuccess(title, text) { return Swal.fire({ title, text, icon: 'success' }) }
-// Konfirmasi dengan alasan wajib (minimal 3 karakter); nilai alasan ada di result.value.
-export function askReason(title, text, confirmButtonText) {
-  return Swal.fire({ title, text, icon: 'warning', input: 'text', inputLabel: 'Alasan pembatalan', inputAttributes: { maxlength: 200 }, showCancelButton: true, confirmButtonText, cancelButtonText: 'Batal', inputValidator: value => (!value || value.trim().length < 3 ? 'Alasan minimal 3 karakter' : undefined), preConfirm: value => value.trim() })
+
+const themed = {
+  buttonsStyling: false,
+  heightAuto: false,
+  customClass: {
+    popup: 'ns-alert-popup',
+    title: 'ns-alert-title',
+    htmlContainer: 'ns-alert-message',
+    confirmButton: 'ns-alert-button ns-alert-button-primary',
+    cancelButton: 'ns-alert-button ns-alert-button-secondary',
+    denyButton: 'ns-alert-button ns-alert-button-danger',
+    actions: 'ns-alert-actions',
+    input: 'ns-alert-input',
+    validationMessage: 'ns-alert-validation',
+    closeButton: 'ns-alert-close',
+  },
+}
+
+const toast = Swal.mixin({
+  ...themed,
+  toast: true,
+  position: 'top-end',
+  showConfirmButton: false,
+  timer: 3600,
+  timerProgressBar: true,
+  showCloseButton: true,
+  customClass: {
+    ...themed.customClass,
+    popup: 'ns-alert-popup ns-alert-toast',
+    timerProgressBar: 'ns-alert-progress',
+  },
+  didOpen: element => {
+    element.addEventListener('mouseenter', Swal.stopTimer)
+    element.addEventListener('mouseleave', Swal.resumeTimer)
+  },
+})
+
+export function showToast(type, title, text = '') {
+  return toast.fire({ icon: type, iconColor: palette[type] || palette.info, title, text })
+}
+
+export const showSuccess = (title, text = '') => showToast('success', title, text)
+export const showError = (title, text = '') => showToast('error', title, text)
+export const showWarning = (title, text = '') => showToast('warning', title, text)
+export const showInfo = (title, text = '') => showToast('info', title, text)
+
+export function confirmAction(title, text = '', confirmButtonText = 'Ya, lanjutkan') {
+  return Swal.fire({
+    ...themed,
+    title,
+    text,
+    icon: 'question',
+    iconColor: palette.question,
+    showCancelButton: true,
+    confirmButtonText,
+    cancelButtonText: 'Batal',
+    reverseButtons: true,
+    focusCancel: true,
+  })
+}
+
+// Konfirmasi dengan alasan wajib; nilai alasan tersedia pada result.value.
+export function askReason(title, text, confirmButtonText = 'Konfirmasi') {
+  return Swal.fire({
+    ...themed,
+    title,
+    text,
+    icon: 'warning',
+    iconColor: palette.warning,
+    input: 'text',
+    inputLabel: 'Alasan pembatalan',
+    inputAttributes: { maxlength: 200, autocomplete: 'off' },
+    showCancelButton: true,
+    confirmButtonText,
+    cancelButtonText: 'Batal',
+    reverseButtons: true,
+    focusCancel: true,
+    inputValidator: value => (!value || value.trim().length < 3 ? 'Alasan minimal 3 karakter' : undefined),
+    preConfirm: value => value.trim(),
+  })
+}
+
+export function showLoading(title = 'Memproses...', text = 'Mohon tunggu sebentar.') {
+  return Swal.fire({
+    ...themed,
+    title,
+    text,
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    didOpen: () => Swal.showLoading(),
+  })
+}
+
+export const closeAlert = () => Swal.close()
+
+// API ringkas untuk pemanggilan konsisten dari seluruh halaman.
+export const alert = {
+  success: showSuccess,
+  error: showError,
+  warning: showWarning,
+  info: showInfo,
+  toast: showToast,
+  confirm: ({ title, text = '', confirmText = 'Ya, lanjutkan', cancelText = 'Batal' }) =>
+    Swal.fire({ ...themed, title, text, icon: 'question', iconColor: palette.question, showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: cancelText, reverseButtons: true, focusCancel: true }),
+  loading: showLoading,
+  close: closeAlert,
 }
