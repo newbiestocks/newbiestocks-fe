@@ -3,7 +3,7 @@
 import { onMounted, ref } from 'vue'
 import { getMarketOverview } from '../../services/market'
 const props = defineProps({ selected: { type: Object, default: null } })
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'rows'])
 const rows = ref([])
 const state = ref('loading')
 const error = ref('')
@@ -11,11 +11,11 @@ const offset = ref(0)
 async function load() {
   state.value = 'loading'
   try {
-    rows.value = await getMarketOverview(offset.value); state.value = 'ready'
+    rows.value = await getMarketOverview(offset.value); emit('rows', rows.value); state.value = 'ready'
     // Pilih baris pertama otomatis agar grafik dashboard langsung terisi.
     if (!props.selected && rows.value.length) emit('select', { symbol: rows.value[0].symbol, source: rows.value[0].source })
   }
-  catch (err) { error.value = err.message; state.value = err.status === 403 ? 'denied' : 'error' }
+  catch (err) { emit('rows', []); error.value = err.message; state.value = err.status === 403 ? 'denied' : 'error' }
 }
 function time(value) { return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value)) + ' WIB' }
 function page(delta) { offset.value = Math.max(0, offset.value + delta); load() }

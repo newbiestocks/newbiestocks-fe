@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { portfolio } from '../../services/portfolio'
 import BarChart from '../charts/BarChart.vue'
+import { Wallet, BriefcaseBusiness, Layers3 } from 'lucide-vue-next'
 const account = ref(null), state = ref('loading'), error = ref('')
 // Uang dijumlah sebagai sen (BigInt) agar tidak terkena kesalahan pembulatan floating point.
 const cents = value => { const [whole, frac = ''] = String(value).split('.'); return BigInt(whole + (frac + '00').slice(0, 2)) }
@@ -40,9 +41,9 @@ onMounted(load)
     <p v-else-if="state === 'empty'">Belum ada portofolio. <RouterLink to="/portfolios">Buat portofolio</RouterLink></p>
     <template v-else>
       <dl class="kpi-row">
-        <div class="kpi"><dt>Kas</dt><dd>{{ rupiah(cashCents) }}</dd></div>
-        <div class="kpi"><dt>Biaya perolehan posisi</dt><dd>{{ rupiah(costCents) }}</dd></div>
-        <div class="kpi"><dt>Jumlah posisi</dt><dd>{{ positions.length }}</dd></div>
+        <div class="kpi"><span class="kpi-icon"><Wallet :size="20" aria-hidden="true" /></span><div><dt>Kas</dt><dd>{{ rupiah(cashCents) }}</dd></div></div>
+        <div class="kpi"><span class="kpi-icon"><BriefcaseBusiness :size="20" aria-hidden="true" /></span><div><dt>Biaya perolehan posisi</dt><dd>{{ rupiah(costCents) }}</dd></div></div>
+        <div class="kpi"><span class="kpi-icon"><Layers3 :size="20" aria-hidden="true" /></span><div><dt>Jumlah posisi</dt><dd>{{ positions.length }}</dd></div></div>
       </dl>
       <h3 class="summary-sub">Komposisi (kas dan biaya perolehan)</h3>
       <BarChart :items="bars" label="Komposisi portofolio berdasarkan biaya perolehan" />
