@@ -1,0 +1,49 @@
+# Keputusan teknis dan prioritas Newbiestocks
+
+Tanggal: 25 November 2026. Menanggapi `REKAP_BELUM_DIKERJAKAN.md` dari folder Downloads. Ini adalah **rekomendasi keputusan untuk pemilik proyek dan AI pelaksana**, bukan bukti persetujuan biaya, perubahan kontrak, migrasi database, atau pengujian yang sebelumnya dilarang. Status implementasi dalam rekap adalah snapshot; periksa kode dan lingkungan sebelum bertindak.
+
+## Arah produk
+
+1. Target fase berikutnya: aplikasi multi-user untuk informasi, portofolio manual dan paper trading, dengan data historis berlisensi. Jangan mengejar realtime atau real trading sebagai syarat fase ini.
+2. Free First. Gunakan impor manual yang memiliki hak penggunaan sampai provider otomatis yang cocok benar-benar terverifikasi. Jangan memakai Yahoo/yfinance sebagai sumber aplikasi multi-user hanya karena mudah diakses.
+3. Aplikasi belum siap untuk produksi publik. Keamanan, integritas ledger, pengujian dan pemulihan data menjadi syarat sebelum peluncuran.
+4. Hormati permintaan yang dicatat di rekap: jangan jalankan test dan jangan membuat database/schema test sampai pengguna mengubah instruksi tersebut. Konsekuensinya, klaim siap produksi tetap tertunda. Jangan gunakan database aplikasi untuk test.
+
+## Keputusan per topik
+
+| Topik | Keputusan yang disarankan | Syarat sebelum penerapan atau status selesai |
+| --- | --- | --- |
+| Migrasi 020 dan 021 | **Tunda penerapan ke database aplikasi.** Periksa revisi aktual dan isi migrasi secara read-only, bukan mengasumsikan log masih mutakhir. | Siapkan backup dan verifikasi restore di lingkungan terisolasi yang disetujui, telaah downgrade dan risiko, lalu minta persetujuan migrasi yang konkret. Tanpa izin lingkungan terisolasi, pekerjaan validasi tetap tertahan. |
+| Pembatalan portofolio dan paper | Pertahankan pencatatan pembalik dan audit; jangan menghapus histori. Prioritaskan pemeriksaan LIFO, idempotensi dan konkurensi. | Uji hanya setelah pengguna mengizinkan pengujian dan menyediakan/menyetujui lingkungan terisolasi. Perlakukan fungsi sebagai belum tervalidasi sampai itu selesai. |
+| Build dan UI | Gunakan build sebagai pemeriksaan kompilasi; selanjutnya verifikasi visual dan alur di browser pada light/dark serta mobile hingga desktop lebar. | Pada sesi sebelumnya `npm.cmd run build` berhasil di workspace Windows setelah pemulihan file; itu tidak memverifikasi perubahan di checkout AI lain atau tampilan browser. Larangan test tetap berlaku; jangan menganggap build sebagai uji visual. |
+| Harga IDX, IHSG, breadth, sektor, volume, movers dan master emiten | Mulai dari data historis harian dan master emiten; prioritaskan ketepatan identitas, provenance dan izin multi-user. Intraday/realtime menyusul setelah kebutuhan dan sumber terjamin. | Belum memilih provider: bandingkan sumber resmi/berlisensi berdasarkan cakupan IDX, historis, frekuensi, biaya, kuota, redistribusi dan koreksi. Persetujuan eksplisit diperlukan untuk sumber berbayar atau akses/lisensi yang belum disetujui. |
+| Fundamental, dividen, kalender dan corporate actions | Pertahankan impor manual dengan sumber dan timestamp; pilih otomatisasi setelah sumber berlisensi dan format point-in-time jelas. | Validasi satuan, waktu publikasi, koreksi dan tanggal efektif sebelum pemakaian dalam analisis/backtest. |
+| Komoditas dan indikator ekonomi | Tunda integrasi hingga kebutuhan indikator dan frekuensi ditentukan; beri status tidak tersedia pada data kosong. | Evaluasi sumber, lisensi dan coverage sebelum memilih. |
+| GDELT | Pertahankan adapter berita yang ada. Verifikasi koneksi dan ketentuan terlebih dahulu; worker tetap opsional dan satu instans terkelola. | Hasil nyata, penanganan kegagalan dan status sinkronisasi harus terverifikasi sebelum mengklaim berfungsi. Jangan membuat sentimen atau rekomendasi otomatis dari satu berita. |
+| Telegram dan WhatsApp | Tunda; pakai notifikasi in-app opt-in yang ada. | Tetapkan kebutuhan, persetujuan per pengguna, biaya dan provider terlebih dahulu; provider berbayar memerlukan persetujuan. |
+| Real broker | Di luar fase awal; jangan implementasikan order riil. | Hanya berubah melalui keputusan eksplisit dan perancangan ulang yang disetujui. |
+| Grafik TradingView | Tunda dependency baru; gunakan grafik yang sudah tersedia selama memenuhi kebutuhan fase ini. | Jika diperlukan kemudian, tinjau lisensi, manfaat, biaya dan dampak sebelum persetujuan dependency. |
+| Strategi backtest | Pertahankan SMA 5/20 yang ada; utamakan validasi point-in-time, biaya dan asumsi. | Strategi baru dan perubahan kontrak API memerlukan spesifikasi, kompatibilitas, dokumentasi dan persetujuan. |
+| Email dan akun | Prioritaskan desain verifikasi email dan reset sandi aman sebelum produksi publik; rancang respons registrasi yang tidak membocorkan keberadaan akun. | Pilih penyedia email, batas gratis/biaya, alur produk dan pengelolaan secret; perubahan perilaku API perlu kompatibilitas dan persetujuan. Jangan mengklaim 409 sudah diperbaiki. |
+| AI/ML | Tetap berstatus riset; jangan tampilkan baseline sebagai prediksi atau rekomendasi tervalidasi. | Tentukan data dan evaluasi out-of-sample/walk-forward, kalibrasi, provenance, aturan data hilang dan versi; sizing tetap melalui risk engine deterministik. |
+| Audit S1, S5–S9 | Tangani sebelum produksi sesuai risiko: konfigurasi proxy tepercaya dan uji rate limit; desain anti-enumerasi dan reset; evaluasi pembatasan per akun serta dampak locking; rancang pembersihan sesi dengan retensi dan audit yang sesuai. | Temuan adalah laporan snapshot, bukan hasil audit ulang. Jangan mempercayai forwarded headers dari sembarang IP; uji staging setelah proxy tersedia. Pembersihan data memerlukan kebijakan retensi dan peninjauan dampak. |
+| Staging dan operasional | Siapkan staging terpisah, HTTPS, cookie aman, reverse proxy/WebSocket, hak minimum, backup terenkripsi, latihan restore, monitoring dan penanggung jawab layanan. | Uji login dari IP berbeda, koneksi/reconnect dan batas WebSocket yang benar berdasarkan konfigurasi kode terkini. Jangan menganggap angka pada snapshot sudah berlaku tanpa pemeriksaan. |
+| Frontend refactor | Kerjakan inkremental setelah fungsi kritis stabil; gunakan composable/komponen yang sudah ada dan pecah file besar bila jelas manfaatnya. | Verifikasi file tersedia di checkout aktif; jangan melakukan migrasi massal hanya demi konsistensi, dan pertahankan perilaku serta token tema. |
+
+## Urutan pelaksanaan
+
+1. **Inventarisasi aman:** periksa checkout aktif, revisi Alembic saat ini secara read-only, status file dan fitur; cocokkan rekap dengan kode. Catat perbedaan tanpa mengubah database.
+2. **Lindungi ledger dan akses:** susun rencana backup/restore dan migrasi, telaah permission serta isolasi; prioritaskan desain keamanan akun. Jangan menerapkan migrasi atau melakukan test yang dilarang.
+3. **Pilih data:** tentukan cakupan historis IDX dan master emiten, lalu bandingkan kandidat provider beserta bukti hak penggunaan dan biaya. Verifikasi GDELT di jaringan yang sesuai.
+4. **Verifikasi dan staging:** setelah izin yang diperlukan tersedia, uji isolasi, reversal dan alur browser; lakukan latihan backup/restore, security review dan uji proxy.
+5. **Kembangkan bertahap:** kerjakan fitur dan refactor berdasarkan prioritas yang disepakati; AI/ML dan realtime mengikuti kesiapan data dan validasi.
+
+## Keputusan pemilik yang masih diperlukan
+
+- Apakah larangan menjalankan test serta membuat database/schema test tetap berlaku? Tanpa perubahan instruksi ini, pengujian ledger, isolasi dan kesiapan produksi tidak dapat diselesaikan.
+- Setelah rencana backup, restore dan migrasi disiapkan: apakah migrasi yang teridentifikasi boleh diterapkan ke database aplikasi? Persetujuan harus berdasarkan revisi dan risiko aktual.
+- Berapa cakupan data IDX yang diperlukan pada fase pertama (historis harian, panjang histori dan daftar emiten), dan apakah ada anggaran jika tidak tersedia sumber gratis yang memenuhi lisensi?
+- Email verifikasi/reset: siapa yang menyediakan layanan pengiriman dan apakah biaya bila melewati batas gratis diperbolehkan? Rancangan perubahan API perlu ditinjau sebelum implementasi.
+- Siapa pemilik staging, backup dan operasional, serta kapan target penggunaan publik? Tanpa jawaban ini kesiapan operasional tidak bisa dinyatakan selesai.
+
+Tidak ada migrasi, tes, koneksi provider atau perubahan aplikasi yang dilakukan saat menyusun keputusan ini. Dokumen ini disimpan di frontend karena direktori backend berada di luar area tulis sesi; development log backend belum diperbarui.

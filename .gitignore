@@ -1,0 +1,9 @@
+﻿# Dependensi lokal, build, log, dan cache tidak disimpan di repository.
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+.npm-cache/
+logs/

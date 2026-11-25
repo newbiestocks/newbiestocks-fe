@@ -1,0 +1,40 @@
+// Ambil observasi yang tersimpan, tanpa menghubungi provider dari browser.
+export async function getMarketOverview(offset = 0) {
+  const response = await fetch(`/api/v1/market/overview?limit=20&offset=${offset}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Data pasar tidak dapat dimuat')
+    error.status = response.status
+    throw error
+  }
+  return (await response.json()).data
+}
+
+async function fetchStock(path) {
+  const response = await fetch(`/api/v1/stocks${path}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Data tidak dapat dimuat')
+    error.status = response.status
+    throw error
+  }
+  return (await response.json()).data
+}
+export function getStockSymbols(offset = 0) { return fetchStock(`?limit=20&offset=${offset}`) }
+export function getStockHistory(symbol, filters, offset = 0) {
+  const params = new URLSearchParams({ limit: '20', offset: String(offset) })
+  for (const key of ['start', 'end', 'source']) if (filters[key]) params.set(key, filters[key])
+  return fetchStock(`/${encodeURIComponent(symbol)}/prices?${params}`)
+}
+
+export function getStockIndicators(symbol, source) {
+  const params = new URLSearchParams({ source })
+  return fetchStock(`/${encodeURIComponent(symbol)}/indicators?${params}`)
+}
+
+export function getFundamentals(symbol, filters, offset = 0) {
+  const params = new URLSearchParams({limit:'20', offset:String(offset)})
+  if (filters.source) params.set('source', filters.source)
+  if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
+  return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals?${params}`)
+}
