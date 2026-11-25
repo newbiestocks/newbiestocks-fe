@@ -186,7 +186,7 @@ onMounted(() => load(0))
 .intelligence-updated{color:var(--muted);font-size:.7rem;white-space:nowrap}
 .intelligence-filters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:0 18px 14px}
 .intelligence-filters label{display:grid;gap:5px;color:var(--muted);font-size:.7rem;font-weight:600}
-.intelligence-filters input,.intelligence-filters select{height:34px;min-width:150px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.78rem}
+.intelligence-filters input{height:34px;min-width:150px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.78rem}
 .intelligence-clear{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:.75rem;text-decoration:none}
 .intelligence-clear:disabled{opacity:.4;cursor:not-allowed}
 .intelligence-table-wrap{overflow-x:auto}
