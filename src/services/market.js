@@ -21,8 +21,8 @@ async function fetchStock(path) {
   return (await response.json()).data
 }
 export function getStockSymbols(offset = 0) { return fetchStock(`?limit=20&offset=${offset}`) }
-export function getStockHistory(symbol, filters, offset = 0) {
-  const params = new URLSearchParams({ limit: '20', offset: String(offset) })
+export function getStockHistory(symbol, filters = {}, offset = 0) {
+  const params = new URLSearchParams({ limit: String(filters.limit || 20), offset: String(offset) })
   for (const key of ['start', 'end', 'source']) if (filters[key]) params.set(key, filters[key])
   return fetchStock(`/${encodeURIComponent(symbol)}/prices?${params}`)
 }
