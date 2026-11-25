@@ -46,3 +46,11 @@ export function getFundamentalSummary(symbol, filters = {}) {
   const query = params.toString()
   return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals/summary${query ? `?${query}` : ''}`)
 }
+
+export function getFundamentalScore(symbol, filters = {}) {
+  const params = new URLSearchParams()
+  if (filters.source) params.set('source', filters.source)
+  if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
+  const query = params.toString()
+  return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals/score${query ? `?${query}` : ''}`)
+}
