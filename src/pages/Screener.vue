@@ -51,11 +51,15 @@ async function execute(reset = false) {
       const hasCustomFilter = form.min_rsi !== '' || form.max_rsi !== '' || form.min_volume_ratio !== '' ||
         form.close_above_sma20 || form.sma20_above_sma50 || form.macd_bullish || form.breakout_20
       if (!hasCustomFilter) {
+        applied.value = null
+        result.value = null
         state.value = 'error'
         error.value = 'Pilih minimal satu kriteria untuk Custom Screener.'
         return
       }
       if (form.min_rsi !== '' && form.max_rsi !== '' && Number(form.min_rsi) > Number(form.max_rsi)) {
+        applied.value = null
+        result.value = null
         state.value = 'error'
         error.value = 'RSI minimum tidak boleh melebihi RSI maksimum.'
         return
@@ -154,7 +158,7 @@ function display(value) {
       <p v-if="state === 'idle'">Pilih sumber dan strategi, lalu jalankan screener.</p>
       <p v-else-if="state === 'loading'">Memuat snapshot indikator...</p>
       <p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin melihat data pasar.</p>
-      <p v-else-if="state === 'error'" role="alert">{{ error }} <button type="button" @click="execute()">Coba lagi</button></p>
+      <p v-else-if="state === 'error'" role="alert">{{ error }} <button v-if="applied" type="button" @click="execute()">Coba lagi</button></p>
       <template v-else>
         <p>{{ result.meta.matched }} saham cocok dari {{ result.meta.processed }} simbol pada batch ini. Strategi: {{ result.meta.strategy }}. Sumber: {{ applied.source }}.</p>
         <p v-if="!result.data.length">Belum ada saham yang memenuhi kriteria pada batch ini. Data OHLCV yang belum tersedia tidak dianggap memenuhi kriteria.</p>
