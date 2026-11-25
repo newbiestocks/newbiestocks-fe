@@ -1,6 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { runScreener } from '../services/screener'
+import { getMarketSources } from '../services/market'
 
 const form = reactive({
   source: '',
@@ -19,6 +20,8 @@ const previous = ref([])
 const result = ref(null)
 const state = ref('idle')
 const error = ref('')
+const sources = ref([])
+getMarketSources('prices').then(items => { sources.value = items }).catch(() => { sources.value = [] })
 
 const descriptions = {
   trend_following: 'Close di atas SMA 20, SMA 20 di atas SMA 50, dan MACD line di atas signal',
@@ -119,7 +122,10 @@ function display(value) {
       <form @submit.prevent="execute(true)">
         <fieldset class="form-grid account-form" :disabled="state === 'loading'">
           <label>Sumber data
-            <input v-model="form.source" maxlength="100" required placeholder="Contoh: Yahoo Finance">
+            <select v-model="form.source" required>
+              <option value="" disabled>Pilih sumber harga</option>
+              <option v-for="item in sources" :key="item.id" :value="item.id">{{ item.label }} ({{ item.records }} data)</option>
+            </select>
           </label>
           <label>Preset strategi
             <select v-model="form.strategy">
