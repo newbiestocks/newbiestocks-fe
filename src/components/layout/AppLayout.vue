@@ -29,6 +29,7 @@ const navigation = computed(() => [
   { path:'/risk', label:'Kalkulator Risiko', icon:ShieldCheck },
   { path:'/paper', label:'Paper Trading', icon:FlaskConical },
   { path:'/backtests', label:'Backtest', icon:ChartNoAxesCombined },
+  { path:'/intelligence', label:'Market Intelligence', icon:BrainCircuit },
   { path:'/news', label:'Berita', icon:Newspaper },
   { path:'/calendar', label:'Kalender Ekonomi', icon:CalendarDays },
   { path:'/source-settings', label:'Sumber Data', icon:Database },
