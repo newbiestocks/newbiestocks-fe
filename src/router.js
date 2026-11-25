@@ -16,6 +16,7 @@ const children = [
   ['/news', 'Berita', () => import('./pages/News.vue')],
   ['/calendar', 'Kalender Ekonomi', () => import('./pages/Calendar.vue')],
   ['/account', 'Keamanan Akun', () => import('./pages/Account.vue')],
+  ['/source-settings', 'Pengaturan Sumber Data', () => import('./pages/SourceSettings.vue')],
   ['/users', 'Pengguna dan Role', () => import('./pages/Users.vue'), 'user.view'],
   ['/audit', 'Audit Akses', () => import('./pages/Audit.vue'), 'system.audit'],
   ['/models', 'Registry Model', () => import('./pages/Models.vue'), 'model.manage'],
