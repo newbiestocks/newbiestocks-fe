@@ -1,0 +1,202 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { getMarketSignals } from '../services/intelligence'
+
+const rows = ref([])
+const state = ref('loading')
+const error = ref('')
+const selectedSignal = ref('')
+const selectedDate = ref('')
+const refreshedAt = ref(null)
+
+const counts = computed(() => ({
+  total: rows.value.length,
+  buy: rows.value.filter(item => item.signal === 'BUY').length,
+  hold: rows.value.filter(item => item.signal === 'HOLD').length,
+  sell: rows.value.filter(item => item.signal === 'SELL').length,
+  none: rows.value.filter(item => item.signal === 'NO SIGNAL').length,
+}))
+
+function formatDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(date)
+}
+function formatNumber(value) {
+  if (value === null || value === undefined) return '—'
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value))
+}
+function signalLabel(value) {
+  return value === 'NO SIGNAL' ? 'No Signal' : value
+}
+async function load() {
+  state.value = 'loading'
+  error.value = ''
+  try {
+    const result = await getMarketSignals({
+      signal_date: selectedDate.value,
+      signal: selectedSignal.value,
+    })
+    rows.value = Array.isArray(result.data) ? result.data : []
+    refreshedAt.value = new Date()
+    state.value = 'ready'
+  } catch (err) {
+    error.value = err.message || 'Market Intelligence tidak dapat dimuat.'
+    state.value = err.status === 403 ? 'denied' : 'error'
+  }
+}
+function clearFilters() {
+  selectedSignal.value = ''
+  selectedDate.value = ''
+  load()
+}
+onMounted(load)
+</script>
+
+<template>
+  <section class="intelligence-page">
+    <header class="intelligence-heading">
+      <div>
+        <p class="eyebrow">MARKET INTELLIGENCE</p>
+        <h1>Analisis Pasar</h1>
+        <p class="intelligence-intro">Ringkasan sinyal harian saham BEI berdasarkan data yang lolos validasi sumber dan indikator.</p>
+      </div>
+      <button class="intelligence-refresh" type="button" :disabled="state === 'loading'" @click="load">
+        <span aria-hidden="true">↻</span> {{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}
+      </button>
+    </header>
+
+    <div class="intelligence-config">
+      <span class="config-dot"></span>
+      <span>Universe <strong>ALL BEI</strong></span>
+      <span class="config-separator"></span>
+      <span>Strategi <strong>Balanced</strong></span>
+      <span class="config-separator"></span>
+      <span>Publikasi <strong>Night · WIB</strong></span>
+      <span class="config-note">Sinyal bukan perintah transaksi.</span>
+    </div>
+
+    <section v-if="state === 'loading' && !rows.length" class="intelligence-state" aria-live="polite">
+      <span class="intelligence-spinner" aria-hidden="true"></span>
+      <strong>Memuat hasil analisis...</strong>
+      <p>Mengambil sinyal yang sudah dipublikasikan backend.</p>
+    </section>
+    <section v-else-if="state === 'denied'" class="intelligence-state" role="alert">
+      <strong>Akses Market Intelligence tidak tersedia</strong>
+      <p>Akun ini belum memiliki izin melihat data pasar.</p>
+    </section>
+    <section v-else-if="state === 'error'" class="intelligence-state" role="alert">
+      <strong>Data analisis gagal dimuat</strong>
+      <p>{{ error }}</p>
+      <button class="intelligence-refresh" @click="load">Coba lagi</button>
+    </section>
+
+    <template v-else>
+      <section class="intelligence-kpis" aria-label="Ringkasan sinyal">
+        <article><span>Total dianalisis</span><strong>{{ counts.total }}</strong><small>Simbol dan sumber pada hasil ini</small></article>
+        <article class="kpi-buy"><span>BUY</span><strong>{{ counts.buy }}</strong><small>Konfirmasi teknikal positif</small></article>
+        <article class="kpi-hold"><span>HOLD</span><strong>{{ counts.hold }}</strong><small>Belum ada keunggulan jelas</small></article>
+        <article class="kpi-sell"><span>SELL</span><strong>{{ counts.sell }}</strong><small>Tekanan teknikal negatif</small></article>
+        <article class="kpi-none"><span>NO SIGNAL</span><strong>{{ counts.none }}</strong><small>Data belum memenuhi syarat</small></article>
+      </section>
+
+      <section class="intelligence-panel">
+        <div class="intelligence-panel-head">
+          <div><h2>Sinyal saham</h2><p>Setiap sinyal menyertakan alasan, risiko, tanggal data, dan sumbernya.</p></div>
+          <span v-if="refreshedAt" class="intelligence-updated">Diperbarui {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) }} WIB</span>
+        </div>
+        <div class="intelligence-filters">
+          <label>Tanggal sinyal<input v-model="selectedDate" type="date" @change="load"></label>
+          <label>Jenis sinyal<select v-model="selectedSignal" @change="load"><option value="">Semua sinyal</option><option value="BUY">BUY</option><option value="HOLD">HOLD</option><option value="SELL">SELL</option><option value="NO SIGNAL">NO SIGNAL</option></select></label>
+          <button class="intelligence-clear" type="button" :disabled="!selectedDate && !selectedSignal" @click="clearFilters">Reset filter</button>
+        </div>
+
+        <p v-if="state === 'loading'" class="intelligence-inline-state">Memperbarui data...</p>
+        <div v-else-if="!rows.length" class="intelligence-empty">
+          <strong>Belum ada sinyal untuk filter ini</strong>
+          <p>Hasil akan muncul setelah pipeline nightly berjalan dan data tervalidasi tersimpan.</p>
+        </div>
+        <div v-else class="intelligence-table-wrap">
+          <table>
+            <thead><tr><th>Saham</th><th>Sinyal</th><th>Skor</th><th>Confidence</th><th>Tanggal data</th><th>Sumber</th><th>Alasan utama</th></tr></thead>
+            <tbody>
+              <tr v-for="item in rows" :key="`${item.symbol}-${item.source}`">
+                <td class="ticker-cell">{{ item.symbol }}</td>
+                <td><span class="signal-badge" :class="`signal-${item.signal.toLowerCase().replace(' ', '-')}`">{{ signalLabel(item.signal) }}</span></td>
+                <td class="number-cell">{{ formatNumber(item.score) }}</td>
+                <td class="number-cell">{{ item.confidence == null ? '—' : formatNumber(item.confidence) + '%' }}</td>
+                <td>{{ formatDate(item.market_date) }}</td>
+                <td><span class="source-label">{{ item.source }}</span></td>
+                <td class="reason-cell">
+                  <details>
+                    <summary>{{ item.rationale?.[0] || 'Tidak ada alasan tersedia' }}</summary>
+                    <div class="signal-detail">
+                      <strong>Rasional</strong>
+                      <ul><li v-for="reason in item.rationale || []" :key="reason">{{ reason }}</li></ul>
+                      <strong>Catatan risiko</strong>
+                      <ul><li v-for="risk in item.risk_notes || []" :key="risk">{{ risk }}</li></ul>
+                      <small>Data {{ formatDate(item.market_date) }} · {{ item.data_status }} · Target trading belum ditentukan.</small>
+                    </div>
+                  </details>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p class="intelligence-disclaimer">Sinyal saat ini merupakan heuristik teknikal dengan konfirmasi fundamental opsional jika data tersedia. Berita, makro, likuiditas, aksi korporasi, dan kalender perdagangan resmi belum menjadi komponen skor. NO SIGNAL berarti prasyarat data belum terpenuhi, bukan rekomendasi untuk membeli atau menjual.</p>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.intelligence-page{max-width:1440px;margin:0 auto;padding:clamp(18px,2.2vw,30px);color:var(--ink)}
+.intelligence-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:18px}
+.intelligence-heading h1{font-size:clamp(1.55rem,2.2vw,2rem);letter-spacing:-.045em;margin:5px 0 7px}
+.intelligence-intro{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5;max-width:680px}
+.intelligence-refresh{background:var(--blue);color:var(--button-text);border:1px solid var(--blue);border-radius:9px;padding:9px 14px;font-size:.82rem;font-weight:700;text-decoration:none;white-space:nowrap}
+.intelligence-refresh:disabled{opacity:.55;cursor:wait}
+.intelligence-config{display:flex;align-items:center;flex-wrap:wrap;gap:11px;padding:11px 14px;background:var(--surface);border:1px solid var(--line);border-radius:11px;color:var(--muted);font-size:.78rem;margin-bottom:16px}
+.intelligence-config strong{color:var(--ink);font-weight:700}
+.config-dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+.config-separator{height:15px;width:1px;background:var(--line)}
+.config-note{margin-left:auto;font-size:.72rem}
+.intelligence-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.intelligence-kpis article{min-width:0;padding:13px 15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.intelligence-kpis span{display:block;color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.03em}
+.intelligence-kpis strong{display:block;font-size:1.55rem;letter-spacing:-.04em;margin:6px 0 2px}
+.intelligence-kpis small{display:block;color:var(--muted);font-size:.68rem;line-height:1.35}
+.kpi-buy strong{color:#16a34a}.kpi-hold strong{color:#3b82f6}.kpi-sell strong{color:#dc2626}.kpi-none strong{color:var(--muted)}
+.intelligence-panel{background:var(--surface);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.intelligence-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 18px 12px}
+.intelligence-panel-head h2{font-size:1rem;margin:0 0 4px;letter-spacing:-.025em}
+.intelligence-panel-head p{margin:0;color:var(--muted);font-size:.76rem}
+.intelligence-updated{color:var(--muted);font-size:.7rem;white-space:nowrap}
+.intelligence-filters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:0 18px 14px}
+.intelligence-filters label{display:grid;gap:5px;color:var(--muted);font-size:.7rem;font-weight:600}
+.intelligence-filters input,.intelligence-filters select{height:34px;min-width:150px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.78rem}
+.intelligence-clear{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:.75rem;text-decoration:none}
+.intelligence-clear:disabled{opacity:.4;cursor:not-allowed}
+.intelligence-table-wrap{overflow-x:auto}
+.intelligence-table-wrap table{width:100%;border-collapse:collapse;text-align:left;font-size:.76rem}
+.intelligence-table-wrap th{padding:10px 12px;color:var(--muted);background:color-mix(in srgb,var(--surface) 88%,var(--app-bg));font-size:.66rem;font-weight:700;white-space:nowrap}
+.intelligence-table-wrap td{padding:12px;border-top:1px solid var(--line);vertical-align:top}
+.ticker-cell{font-weight:800;letter-spacing:.02em}.number-cell{font-variant-numeric:tabular-nums}
+.signal-badge{display:inline-flex;padding:4px 8px;border-radius:999px;font-size:.66rem;font-weight:800;white-space:nowrap}
+.signal-buy{background:rgba(22,163,74,.12);color:#16a34a}.signal-hold{background:rgba(59,130,246,.12);color:#3b82f6}.signal-sell{background:rgba(220,38,38,.12);color:#dc2626}.signal-no-signal{background:rgba(100,116,139,.12);color:var(--muted)}
+.source-label{color:var(--muted);font-size:.7rem}
+.reason-cell{min-width:230px;max-width:390px}
+.reason-cell details summary{cursor:pointer;color:var(--ink);line-height:1.45}
+.signal-detail{padding:10px 0 2px;color:var(--muted);font-size:.72rem;line-height:1.5}
+.signal-detail strong{color:var(--ink)}.signal-detail ul{margin:4px 0 10px;padding-left:17px}.signal-detail small{font-size:.66rem}
+.intelligence-empty,.intelligence-state{display:grid;justify-items:center;text-align:center;gap:7px;padding:48px 18px;color:var(--muted)}
+.intelligence-empty strong,.intelligence-state strong{color:var(--ink)}
+.intelligence-empty p,.intelligence-state p{margin:0;font-size:.8rem}
+.intelligence-inline-state{padding:16px 18px;color:var(--muted);font-size:.78rem}
+.intelligence-disclaimer{margin:12px 2px 0;color:var(--muted);font-size:.7rem;line-height:1.5}
+.intelligence-spinner{width:22px;height:22px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:900px){.intelligence-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.intelligence-page{padding:14px}.intelligence-heading{gap:10px}.intelligence-heading h1{font-size:1.45rem}.intelligence-intro{font-size:.78rem}.intelligence-refresh{padding:8px 10px;font-size:.72rem}.intelligence-config{gap:7px;padding:9px;font-size:.7rem}.config-note{width:100%;margin-left:14px}.intelligence-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.intelligence-kpis article{padding:10px}.intelligence-kpis strong{font-size:1.3rem}.intelligence-panel-head{align-items:flex-start;padding:14px}.intelligence-filters{padding:0 14px 12px}.intelligence-filters label{flex:1;min-width:130px}.intelligence-filters input,.intelligence-filters select{min-width:0;width:100%}.intelligence-table-wrap table{min-width:850px}}
+</style>
