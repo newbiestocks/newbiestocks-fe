@@ -9,9 +9,9 @@ const state = ref('loading'), detailState = ref('idle'), error = ref(''), busy =
 const name = ref(''), openingCash = ref('0'), symbol = ref(''), side = ref('BUY'), quantity = ref(100), price = ref(''), fee = ref('0')
 const accountOffset = ref(0), historyOffset = ref(0), cashOffset = ref(0), pendingId = ref(null)
 const valuation = ref(null), valuationSource = ref(''), valuationState = ref('idle'), valuationError = ref('')
-const analytics = ref(null), performance = ref(null)
+const analytics = ref(null), performance = ref(null), risk = ref(null)
 let valuationSequence = 0  // Abaikan respons lama jika portofolio atau sumber berubah.
-watch(valuationSource, () => { valuationSequence++; valuation.value = null; analytics.value = null; performance.value = null; valuationState.value = 'idle' })
+watch(valuationSource, () => { valuationSequence++; valuation.value = null; analytics.value = null; performance.value = null; risk.value = null; valuationState.value = 'idle' })
 const cashDirection = ref('DEPOSIT'), cashAmount = ref(''), cashNote = ref(''), cashRequestId = ref(null)
 watch([cashDirection, cashAmount, cashNote], () => { cashRequestId.value = null })
 watch([symbol, side, quantity, price, fee], () => { pendingId.value = null })
@@ -47,15 +47,17 @@ async function loadValuation() {
   const sequence = ++valuationSequence
   valuationState.value = 'loading'; valuationError.value = ''
   try {
-    const [data, analyticsData, performanceData] = await Promise.all([
+    const [data, analyticsData, performanceData, riskData] = await Promise.all([
       portfolio.valuation(account.value.id, valuationSource.value.trim()),
       portfolio.analytics(account.value.id, valuationSource.value.trim()),
       portfolio.performance(account.value.id, valuationSource.value.trim(), 250),
+      portfolio.risk(account.value.id, valuationSource.value.trim(), 250),
     ])
     if (sequence === valuationSequence) {
       valuation.value = data
       analytics.value = analyticsData
       performance.value = performanceData
+      risk.value = riskData
       valuationState.value = 'ready'
     }
   } catch (err) {
@@ -112,7 +114,7 @@ onMounted(loadAccounts)
       <template v-else-if="detailState === 'ready' && account">
         <section class="panel"><h2>{{ account.name }}</h2><p>Kas tersedia: Rp {{ account.cash }}</p><h3>Posisi tercatat</h3><p v-if="!account.positions.length">Belum ada posisi.</p><div v-else class="market-table-wrap"><table><thead><tr><th>Simbol</th><th>Jumlah saham</th><th>Biaya perolehan total (Rp)</th></tr></thead><tbody><tr v-for="item in account.positions" :key="item.symbol"><td>{{ item.symbol }}</td><td>{{ item.quantity }}</td><td>{{ item.cost_basis }}</td></tr></tbody></table></div></section>
         <section class="panel"><h2>Estimasi nilai historis</h2><p>Masukkan nama sumber yang sama seperti pada data impor. Pastikan harganya dalam rupiah dan simbol cocok; mata uang serta emiten belum diverifikasi. Nilai memakai penutupan historis terbaru per posisi, bukan harga realtime, dan belum mengurangi fee jual.</p><form class="form-grid" @submit.prevent="loadValuation"><label>Sumber data<input v-model="valuationSource" maxlength="100" required :disabled="valuationState === 'loading' || busy"></label><button class="action" :disabled="valuationState === 'loading' || busy">Hitung valuasi & analitik</button></form><p v-if="valuationState === 'loading'">Memuat valuasi...</p><p v-else-if="valuationState === 'denied'" role="alert">Anda tidak memiliki izin melihat data pasar.</p><p v-else-if="valuationState === 'error'" role="alert">{{ valuationError }}</p><template v-else-if="valuationState === 'ready'"><p v-if="!valuation.complete">Sebagian harga tidak ditemukan; total tidak dihitung.</p><p v-else>Nilai posisi historis: Rp {{ valuation.total_market_value }} - P/L belum terealisasi: Rp {{ valuation.total_unrealized_pnl }} - Estimasi nilai termasuk kas: Rp {{ valuation.estimated_equity }}</p><p v-if="!valuation.positions.length">Belum ada posisi untuk dinilai.</p><div v-else class="market-table-wrap"><table><thead><tr><th>Simbol</th><th>Harga penutupan</th><th>Tanggal pasar</th><th>Waktu sumber</th><th>Diimpor</th><th>Nilai</th><th>P/L belum terealisasi</th></tr></thead><tbody><tr v-for="item in valuation.positions" :key="item.symbol"><td>{{ item.symbol }}</td><td>{{ item.close_price ?? 'Tidak tersedia' }}</td><td>{{ item.market_date ?? '?' }}</td><td>{{ item.source_timestamp ? new Date(item.source_timestamp).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB' : '?' }}</td><td>{{ item.fetched_at ? new Date(item.fetched_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB' : '?' }}</td><td>{{ item.market_value ?? '?' }}</td><td>{{ item.unrealized_pnl ?? '?' }}</td></tr></tbody></table></div></template></section>
-        <section v-if="analytics || performance" class="panel">
+        <section v-if="analytics || performance || risk" class="panel">
           <h2>Portfolio Intelligence</h2>
           <p>Ringkasan dihitung dari ledger portofolio dan harga historis sumber terpilih. Ini bukan laporan broker atau data realtime.</p>
           <template v-if="analytics">
@@ -145,6 +147,25 @@ onMounted(loadAccounts)
               </table>
             </div>
             <p v-else>Belum ada histori harga yang cocok dengan transaksi dan sumber ini.</p>
+          </template>
+          <template v-if="risk">
+            <h3>Risk exposure historis</h3>
+            <div class="form-grid">
+              <div><strong>Historical VaR 95%</strong><p>{{ risk.historical_var_95_pct === null ? 'Belum tersedia' : risk.historical_var_95_pct + '%' }}</p></div>
+              <div><strong>Historical VaR 99%</strong><p>{{ risk.historical_var_99_pct === null ? 'Belum tersedia' : risk.historical_var_99_pct + '%' }}</p></div>
+              <div><strong>Expected shortfall 95%</strong><p>{{ risk.expected_shortfall_95_pct === null ? 'Belum tersedia' : risk.expected_shortfall_95_pct + '%' }}</p></div>
+              <div><strong>Volatilitas saham tahunan</strong><p>{{ risk.annualized_volatility_pct === null ? 'Belum tersedia' : risk.annualized_volatility_pct + '%' }}</p></div>
+              <div><strong>Observasi bersama</strong><p>{{ risk.coverage.common_return_sessions }} / {{ risk.coverage.required_return_sessions }} minimum</p></div>
+            </div>
+            <p v-if="risk.status !== 'historical_risk_review'" role="status">Data historis belum cukup atau belum lengkap untuk menghitung metrik risiko.</p>
+            <div v-if="risk.stock_weights?.length" class="market-table-wrap">
+              <table><thead><tr><th>Saham</th><th>Nilai pasar</th><th>Bobot saham</th></tr></thead>
+                <tbody><tr v-for="position in risk.stock_weights" :key="position.symbol">
+                  <td>{{ position.symbol }}</td><td>{{ position.market_value }}</td><td>{{ position.weight_pct }}%</td>
+                </tr></tbody>
+              </table>
+            </div>
+            <p class="muted-note">VaR/ES adalah estimasi historis berdasarkan bobot saham saat ini, bukan prediksi atau jaminan batas kerugian. Kas tidak dimasukkan ke bobot risiko saham.</p>
           </template>
           <p class="muted-note">Rekonstruksi memakai tanggal kalender Asia/Jakarta. Corporate action, dividen, ticker berubah, dan delisting belum dihitung. Detail batasan tersedia di dokumentasi backend.</p>
         </section>
