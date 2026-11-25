@@ -9,13 +9,22 @@ const router = useRouter()
 const profile = ref(null), users = ref([]), roles = ref([]), state = ref('loading'), busy = ref(false), error = ref(''), offset = ref(0)
 const selected = reactive({}), selectedPermissions = reactive({})
 const permissions = ref([]), editingRole = ref(null)
+const issuerClassifications = ref([]), classificationNotes = reactive({}), classificationOffset = ref(0)
 async function load() {
   state.value = 'loading'; error.value = ''
   try {
     profile.value = await auth.profile()
     const canManage = profile.value.permissions.includes('role.manage')
-    const [list, roleList, permissionList] = await Promise.all([admin.users(offset.value), canManage ? admin.roles() : Promise.resolve([]), canManage ? admin.permissions() : Promise.resolve([])])
+    const canReviewIssuer = profile.value.permissions.includes('issuer.classification.manage')
+    const [list, roleList, permissionList, classificationList] = await Promise.all([
+      profile.value.permissions.includes('user.view') ? admin.users(offset.value) : Promise.resolve([]),
+      canManage ? admin.roles() : Promise.resolve([]),
+      canManage ? admin.permissions() : Promise.resolve([]),
+      canReviewIssuer ? admin.issuerClassifications('pending', classificationOffset.value) : Promise.resolve([]),
+    ])
     users.value = list; roles.value = roleList; permissions.value = permissionList
+    issuerClassifications.value = classificationList
+    for (const item of classificationList) classificationNotes[item.id] ||= ''
     for (const user of list) selected[user.id] = [...user.roles]
     for (const role of roleList) selectedPermissions[role.code] = [...role.permissions]
     state.value = 'ready'
@@ -41,6 +50,22 @@ async function toggleStatus(user) {
   try { await admin.updateStatus(user.id, next); if (user.id === profile.value.id && !next) { await router.replace('/login'); return }; await load() }
   catch (err) { error.value = err.message } finally { busy.value = false }
 }
+async function reviewIssuerClassification(item, status) {
+  const note = (classificationNotes[item.id] || '').trim()
+  if (note.length < 5) { error.value = 'Catatan review minimal 5 karakter'; return }
+  const answer = await confirmAction(
+    status === 'approved' ? 'Setujui klasifikasi sektor?' : 'Tolak klasifikasi sektor?',
+    `${item.symbol} — ${item.sector_code} ${item.sector_name}. Keputusan review dicatat permanen.`,
+    status === 'approved' ? 'Ya, setujui' : 'Ya, tolak',
+  )
+  if (!answer.isConfirmed) return
+  busy.value = true; error.value = ''
+  try {
+    await admin.reviewIssuerClassification(item.id, status, note)
+    classificationNotes[item.id] = ''
+    await load()
+  } catch (err) { error.value = err.message } finally { busy.value = false }
+}
 async function savePermissions(role) {
   error.value = ''
   const answer = await confirmAction('Ubah permission role?', `Perubahan ${role.name} berlaku untuk semua pengguna dengan role ini.`, 'Ya, simpan')
@@ -52,4 +77,25 @@ async function savePermissions(role) {
 onMounted(load)
 </script>
 <template>
-  <section><p class="eyebrow">ADMINISTRASI</p><h1>Pengguna dan role</h1><p class="intro">Lihat akun dan kelola penugasan role sesuai izin Anda.</p><section class="panel"><p v-if="state === 'loading'">Memuat pengguna...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin administrasi.</p><p v-else-if="state === 'error'" role="alert">{{ error }} <button @click="load">Coba lagi</button></p><template v-else><p v-if="error" class="auth-error" role="alert">{{ error }}</p><p v-if="!users.length">Tidak ada pengguna pada halaman ini.</p><ul v-else class="admin-users"><li v-for="user in users" :key="user.id"><div><strong>{{ user.email }}</strong><small>{{ user.is_active ? 'Aktif' : 'Tidak aktif' }} - Role: {{ user.roles.join(', ') || 'Tidak ada' }}</small><button v-if="profile.permissions.includes('user.update')" class="user-status-button" :disabled="busy" @click="toggleStatus(user)">{{ user.is_active ? 'Nonaktifkan akun' : 'Aktifkan akun' }}</button></div><form v-if="profile.permissions.includes('role.manage')" @submit.prevent="save(user)"><fieldset :disabled="busy"><legend>Role pengguna</legend><label v-for="role in roles" :key="role.code"><input v-model="selected[user.id]" type="checkbox" :value="role.code"> {{ role.name }}</label><button class="action">Simpan role</button></fieldset></form></li></ul><div class="favorite-pagination"><button v-if="offset > 0" @click="offset -= 20; load()">Sebelumnya</button><button v-if="users.length === 20" @click="offset += 20; load()">Berikutnya</button></div></template></section><section v-if="state === 'ready' && profile.permissions.includes('role.manage')" class="panel"><h2>Permission per role</h2><p v-if="error" role="alert" class="auth-error">{{ error }}</p><p>Perubahan berlaku untuk semua pengguna dengan role tersebut. Permission dasar Super Admin dilindungi.</p><div v-for="role in roles" :key="role.code" class="role-editor"><div class="role-editor-header"><strong>{{ role.name }}</strong><button @click="editingRole = editingRole === role.code ? null : role.code">{{ editingRole === role.code ? 'Tutup' : 'Ubah permission' }}</button></div><form v-if="editingRole === role.code" @submit.prevent="savePermissions(role)"><fieldset :disabled="busy"><legend>Permission {{ role.name }}</legend><label v-for="permission in permissions" :key="permission.code"><input v-model="selectedPermissions[role.code]" type="checkbox" :value="permission.code"><span>{{ permission.code }}<small>{{ permission.description }}</small></span></label><button class="action">Simpan permission</button></fieldset></form></div></section></section></template>
+  <section><p class="eyebrow">ADMINISTRASI</p><h1>Pengguna dan role</h1><p class="intro">Lihat akun dan kelola penugasan role sesuai izin Anda.</p><section class="panel"><p v-if="state === 'loading'">Memuat pengguna...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin administrasi.</p><p v-else-if="state === 'error'" role="alert">{{ error }} <button @click="load">Coba lagi</button></p><template v-else><p v-if="error" class="auth-error" role="alert">{{ error }}</p><p v-if="!profile.permissions.includes('user.view')">Akses daftar pengguna tidak tersedia untuk permission Anda.</p><p v-else-if="!users.length">Tidak ada pengguna pada halaman ini.</p><ul v-else class="admin-users"><li v-for="user in users" :key="user.id"><div><strong>{{ user.email }}</strong><small>{{ user.is_active ? 'Aktif' : 'Tidak aktif' }} - Role: {{ user.roles.join(', ') || 'Tidak ada' }}</small><button v-if="profile.permissions.includes('user.update')" class="user-status-button" :disabled="busy" @click="toggleStatus(user)">{{ user.is_active ? 'Nonaktifkan akun' : 'Aktifkan akun' }}</button></div><form v-if="profile.permissions.includes('role.manage')" @submit.prevent="save(user)"><fieldset :disabled="busy"><legend>Role pengguna</legend><label v-for="role in roles" :key="role.code"><input v-model="selected[user.id]" type="checkbox" :value="role.code"> {{ role.name }}</label><button class="action">Simpan role</button></fieldset></form></li></ul><div class="favorite-pagination"><button v-if="offset > 0" @click="offset -= 20; load()">Sebelumnya</button><button v-if="users.length === 20" @click="offset += 20; load()">Berikutnya</button></div></template></section><section v-if="state === 'ready' && profile.permissions.includes('role.manage')" class="panel"><h2>Permission per role</h2><p v-if="error" role="alert" class="auth-error">{{ error }}</p><p>Perubahan berlaku untuk semua pengguna dengan role tersebut. Permission dasar Super Admin dilindungi.</p><div v-for="role in roles" :key="role.code" class="role-editor"><div class="role-editor-header"><strong>{{ role.name }}</strong><button @click="editingRole = editingRole === role.code ? null : role.code">{{ editingRole === role.code ? 'Tutup' : 'Ubah permission' }}</button></div><form v-if="editingRole === role.code" @submit.prevent="savePermissions(role)"><fieldset :disabled="busy"><legend>Permission {{ role.name }}</legend><label v-for="permission in permissions" :key="permission.code"><input v-model="selectedPermissions[role.code]" type="checkbox" :value="permission.code"><span>{{ permission.code }}<small>{{ permission.description }}</small></span></label><button class="action">Simpan permission</button></fieldset></form></div></section>
+    <section v-if="state === 'ready' && profile.permissions.includes('issuer.classification.manage')" class="panel">
+      <h2>Review klasifikasi sektor issuer (IDX-IC)</h2>
+      <p>Hanya evidence resmi yang boleh disetujui. Periksa issuer, sektor, masa berlaku, URL sumber, dan evidence sebelum memberi keputusan. Tidak ada klasifikasi otomatis dari ticker atau entry point XBRL.</p>
+      <p v-if="!issuerClassifications.length">Tidak ada klasifikasi pending pada halaman ini.</p>
+      <article v-for="item in issuerClassifications" :key="item.id" class="role-editor">
+        <strong>{{ item.symbol }} — {{ item.sector_code }} {{ item.sector_name }}</strong>
+        <small>Efektif: {{ item.effective_from }} sampai {{ item.effective_to || 'seterusnya' }} · Available: {{ item.available_at }}</small>
+        <small>Evidence: {{ item.evidence_ref }}</small>
+        <a :href="item.source_url" target="_blank" rel="noopener noreferrer">Buka sumber resmi</a>
+        <label>Catatan review<textarea v-model="classificationNotes[item.id]" rows="2" maxlength="500" minlength="5" required :disabled="busy"></textarea></label>
+        <div class="role-editor-header">
+          <button :disabled="busy" @click="reviewIssuerClassification(item, 'approved')">Approve</button>
+          <button :disabled="busy" @click="reviewIssuerClassification(item, 'rejected')">Reject</button>
+        </div>
+      </article>
+      <div class="favorite-pagination">
+        <button v-if="classificationOffset > 0" :disabled="busy" @click="classificationOffset -= 20; load()">Sebelumnya</button>
+        <button v-if="issuerClassifications.length === 20" :disabled="busy" @click="classificationOffset += 20; load()">Berikutnya</button>
+      </div>
+    </section>
+  </section></template>

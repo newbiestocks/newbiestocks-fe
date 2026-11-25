@@ -16,6 +16,7 @@ export const useSessionStore = defineStore('session', {
     themeLoaded: false,
     themeBusy: false,
     themeError: '',
+    sourcePreferences: { price_source: null, fundamental_source: null },
   }),
   getters: {
     can: state => permission => !!state.profile?.permissions?.includes(permission),
@@ -44,8 +45,20 @@ export const useSessionStore = defineStore('session', {
       try {
         const saved = await settings.get()
         if (saved.theme) { this.theme = saved.theme; this.applyTheme() }
+        this.sourcePreferences = {
+          price_source: saved.price_source || null,
+          fundamental_source: saved.fundamental_source || null,
+        }
         this.themeLoaded = true
       } catch (err) { this.themeError = err.message }
+    },
+    async saveSourcePreferences(preferences) {
+      const saved = await settings.setSourcePreferences(preferences)
+      this.sourcePreferences = {
+        price_source: saved.price_source || null,
+        fundamental_source: saved.fundamental_source || null,
+      }
+      return this.sourcePreferences
     },
     async toggleTheme() {
       const next = this.theme === 'dark' ? 'light' : 'dark'
@@ -57,6 +70,7 @@ export const useSessionStore = defineStore('session', {
     // Dipanggil saat login/logout agar data akun sebelumnya tidak terbawa ke akun lain.
     clear() {
       this.profile = null; this.checkedAt = 0; this.themeLoaded = false; this.themeError = ''
+      this.sourcePreferences = { price_source: null, fundamental_source: null }
     },
   },
 })

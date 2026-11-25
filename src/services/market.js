@@ -38,3 +38,43 @@ export function getFundamentals(symbol, filters, offset = 0) {
   if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
   return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals?${params}`)
 }
+
+export function getFundamentalSummary(symbol, filters = {}) {
+  const params = new URLSearchParams()
+  if (filters.source) params.set('source', filters.source)
+  if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
+  const query = params.toString()
+  return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals/summary${query ? `?${query}` : ''}`)
+}
+
+export function getFundamentalScore(symbol, filters = {}) {
+  const params = new URLSearchParams()
+  if (filters.source) params.set('source', filters.source)
+  if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
+  const query = params.toString()
+  return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals/score${query ? `?${query}` : ''}`)
+}
+
+
+export async function getMarketSources(dataType = 'prices') {
+  const params = new URLSearchParams({ data_type: dataType })
+  const response = await fetch(`/api/v1/market/sources?${params}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Daftar sumber tidak dapat dimuat')
+    error.status = response.status
+    throw error
+  }
+  return (await response.json()).data
+}
+
+export function compareMarketSources(symbol, filters = {}) {
+  const params = new URLSearchParams({
+    source_a: filters.source_a,
+    source_b: filters.source_b,
+    limit: '250',
+  })
+  if (filters.start) params.set('start', filters.start)
+  if (filters.end) params.set('end', filters.end)
+  return fetchStock(`/${encodeURIComponent(symbol)}/prices/compare?${params}`)
+}
