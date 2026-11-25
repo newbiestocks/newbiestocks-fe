@@ -17,4 +17,6 @@ export const admin = {
   permissions: () => request('/permissions'),
   setPermissions: (role, permissions) => request(`/roles/${encodeURIComponent(role)}/permissions`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ permissions }) }),
   assign: (id, roles) => request(`/users/${id}/roles`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roles }) }),
+  issuerClassifications: (status = 'pending', offset = 0) => request(`/issuer-classifications?status=${encodeURIComponent(status)}&limit=20&offset=${offset}`),
+  reviewIssuerClassification: (id, review_status, review_note) => request(`/issuer-classifications/${id}/review`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ review_status, review_note }) }),
 }
