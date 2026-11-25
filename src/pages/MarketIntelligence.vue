@@ -8,6 +8,7 @@ const error = ref('')
 const selectedSignal = ref('')
 const selectedDate = ref('')
 const offset = ref(0)
+const hasMore = ref(false)
 const refreshedAt = ref(null)
 
 const counts = computed(() => ({
@@ -41,6 +42,7 @@ async function load(nextOffset = 0) {
     }, nextOffset)
     rows.value = Array.isArray(result.data) ? result.data : []
     offset.value = nextOffset
+    hasMore.value = Boolean(result.meta?.has_more)
     refreshedAt.value = new Date()
     state.value = 'ready'
   } catch (err) {
@@ -106,7 +108,7 @@ onMounted(() => load(0))
       <section class="intelligence-panel">
         <div class="intelligence-panel-head">
           <div><h2>Sinyal saham</h2><p>Setiap sinyal menyertakan alasan, risiko, tanggal data, dan sumbernya.</p></div>
-          <span v-if="refreshedAt" class="intelligence-updated">Diperbarui {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) }} WIB</span>
+          <span v-if="refreshedAt" class="intelligence-updated">Diperbarui {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) }} WIB</span>
         </div>
         <div class="intelligence-filters">
           <label>Tanggal sinyal<input v-model="selectedDate" type="date" @change="load(0)"></label>
@@ -150,7 +152,7 @@ onMounted(() => load(0))
           <span>Halaman {{ Math.floor(offset / 200) + 1 }}</span>
           <div>
             <button type="button" :disabled="offset === 0 || state === 'loading'" @click="load(Math.max(0, offset - 200))">← Sebelumnya</button>
-            <button type="button" :disabled="rows.length < 200 || state === 'loading'" @click="load(offset + 200)">Berikutnya →</button>
+            <button type="button" :disabled="!hasMore || state === 'loading'" @click="load(offset + 200)">Berikutnya →</button>
           </div>
         </footer>
       </section>
