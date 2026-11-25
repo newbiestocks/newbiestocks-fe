@@ -9,3 +9,15 @@ export async function getModels(offset = 0) {
   }
   return (await response.json()).data
 }
+
+export async function previewModel(id, asOf = null) {
+  const query = asOf ? '?as_of=' + encodeURIComponent(asOf) : ''
+  const response = await fetch('/api/v1/models/' + id + '/preview' + query, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Preview model tidak dapat dijalankan')
+    error.status = response.status
+    throw error
+  }
+  return (await response.json()).data
+}
