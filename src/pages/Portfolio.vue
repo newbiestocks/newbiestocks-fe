@@ -9,8 +9,9 @@ const state = ref('loading'), detailState = ref('idle'), error = ref(''), busy =
 const name = ref(''), openingCash = ref('0'), symbol = ref(''), side = ref('BUY'), quantity = ref(100), price = ref(''), fee = ref('0')
 const accountOffset = ref(0), historyOffset = ref(0), cashOffset = ref(0), pendingId = ref(null)
 const valuation = ref(null), valuationSource = ref(''), valuationState = ref('idle'), valuationError = ref('')
+const analytics = ref(null), performance = ref(null)
 let valuationSequence = 0  // Abaikan respons lama jika portofolio atau sumber berubah.
-watch(valuationSource, () => { valuationSequence++; valuation.value = null; valuationState.value = 'idle' })
+watch(valuationSource, () => { valuationSequence++; valuation.value = null; analytics.value = null; performance.value = null; valuationState.value = 'idle' })
 const cashDirection = ref('DEPOSIT'), cashAmount = ref(''), cashNote = ref(''), cashRequestId = ref(null)
 watch([cashDirection, cashAmount, cashNote], () => { cashRequestId.value = null })
 watch([symbol, side, quantity, price, fee], () => { pendingId.value = null })
@@ -45,8 +46,24 @@ async function submitTrade() {
 async function loadValuation() {
   const sequence = ++valuationSequence
   valuationState.value = 'loading'; valuationError.value = ''
-  try { const data = await portfolio.valuation(account.value.id, valuationSource.value.trim()); if (sequence === valuationSequence) { valuation.value = data; valuationState.value = 'ready' } }
-  catch (err) { if (sequence === valuationSequence) { valuationError.value = err.message; valuationState.value = err.status === 403 ? 'denied' : 'error' } }
+  try {
+    const [data, analyticsData, performanceData] = await Promise.all([
+      portfolio.valuation(account.value.id, valuationSource.value.trim()),
+      portfolio.analytics(account.value.id, valuationSource.value.trim()),
+      portfolio.performance(account.value.id, valuationSource.value.trim(), 250),
+    ])
+    if (sequence === valuationSequence) {
+      valuation.value = data
+      analytics.value = analyticsData
+      performance.value = performanceData
+      valuationState.value = 'ready'
+    }
+  } catch (err) {
+    if (sequence === valuationSequence) {
+      valuationError.value = err.message
+      valuationState.value = err.status === 403 ? 'denied' : 'error'
+    }
+  }
 }
 async function moveCash() {
   const label = cashDirection.value === 'DEPOSIT' ? 'Setoran' : 'Penarikan'
