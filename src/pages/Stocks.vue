@@ -3,12 +3,13 @@
 import { onMounted, reactive, ref } from 'vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getStockHistory, getStockIndicators, getStockSymbols, getMarketSources } from '../services/market'
+import { useSessionStore } from '../stores/session'
 const symbols = ref([]), symbolOffset = ref(0), symbolState = ref('loading')
 const symbol = ref(''), selected = ref(''), rows = ref([]), offset = ref(0), state = ref('idle'), error = ref('')
 const filters = reactive({ start: '', end: '', source: '' }), activeFilters = ref({})
 const indicators = ref(null), indicatorState = ref('idle'), indicatorError = ref('')
 const sources = ref([])
-getMarketSources('prices').then(items => { sources.value = items }).catch(() => { sources.value = [] })
+const session = useSessionStore()
 async function loadSymbols() {
   symbolState.value = 'loading'
   try { symbols.value = await getStockSymbols(symbolOffset.value); symbolState.value = 'ready' }
@@ -27,7 +28,12 @@ async function analyze(source) {
 }
 function choose(item) { symbol.value = item; search() }
 function time(value) { return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value)) + ' WIB' }
-onMounted(loadSymbols)
+onMounted(async () => {
+  await session.loadTheme()
+  filters.source = session.sourcePreferences.price_source || ''
+  try { sources.value = await getMarketSources('prices') } catch { sources.value = [] }
+  await loadSymbols()
+})
 </script>
 <template>
   <section><p class="eyebrow">DATA HISTORIS</p><h1>Data saham</h1><p class="intro">Telusuri penutupan yang sudah diimpor. Data ini bukan realtime dan daftar simbol bukan master emiten resmi.</p>
