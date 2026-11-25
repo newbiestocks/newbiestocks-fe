@@ -1,5 +1,5 @@
 <script setup>
-// Backtest ini hanya simulasi SMA terbatas dengan data yang tersedia tepat waktu.
+// Backtest multi-strategy ini hanya simulasi research dengan data point-in-time.
 import { onMounted, reactive, ref, watch } from 'vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { confirmAction } from '../shared/alert'
