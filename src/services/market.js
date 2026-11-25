@@ -54,3 +54,9 @@ export function getFundamentalScore(symbol, filters = {}) {
   const query = params.toString()
   return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals/score${query ? `?${query}` : ''}`)
 }
+
+
+export function getMarketSources(dataType = 'prices') {
+  const params = new URLSearchParams({ data_type: dataType })
+  return fetchStock(`/../market/sources?${params}`)
+}
