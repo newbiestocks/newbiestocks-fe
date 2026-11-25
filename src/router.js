@@ -13,6 +13,7 @@ const children = [
   ['/risk', 'Kalkulator Risiko', () => import('./pages/Risk.vue')],
   ['/paper', 'Paper Trading', () => import('./pages/Paper.vue')],
   ['/backtests', 'Backtest', () => import('./pages/Backtest.vue')],
+  ['/intelligence', 'Market Intelligence', () => import('./pages/MarketIntelligence.vue')],
   ['/news', 'Berita', () => import('./pages/News.vue')],
   ['/calendar', 'Kalender Ekonomi', () => import('./pages/Calendar.vue')],
   ['/account', 'Keamanan Akun', () => import('./pages/Account.vue')],
