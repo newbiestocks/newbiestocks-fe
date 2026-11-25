@@ -12,4 +12,5 @@ async function request(options = {}) {
 export const settings = {
   get: () => request(),
   setTheme: theme => request({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({theme})}),
+  setSourcePreferences: preferences => request({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(preferences)}),
 }
