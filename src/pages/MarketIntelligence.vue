@@ -66,7 +66,7 @@ onMounted(() => load(0))
         <h1>Analisis Pasar</h1>
         <p class="intelligence-intro">Ringkasan sinyal harian saham BEI berdasarkan data yang lolos validasi sumber dan indikator.</p>
       </div>
-      <button class="intelligence-refresh" type="button" :disabled="state === 'loading'" @click="load">
+      <button class="intelligence-refresh" type="button" :disabled="state === 'loading'" @click="load(0)">
         <span aria-hidden="true">↻</span> {{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}
       </button>
     </header>
@@ -112,7 +112,7 @@ onMounted(() => load(0))
         </div>
         <div class="intelligence-filters">
           <label>Tanggal sinyal<input v-model="selectedDate" type="date" @change="load(0)"></label>
-          <label>Jenis sinyal<select v-model="selectedSignal" @change="load"><option value="">Semua sinyal</option><option value="BUY">BUY</option><option value="HOLD">HOLD</option><option value="SELL">SELL</option><option value="NO SIGNAL">NO SIGNAL</option></select></label>
+          <label>Jenis sinyal<select v-model="selectedSignal" @change="load(0)"><option value="">Semua sinyal</option><option value="BUY">BUY</option><option value="HOLD">HOLD</option><option value="SELL">SELL</option><option value="NO SIGNAL">NO SIGNAL</option></select></label>
           <button class="intelligence-clear" type="button" :disabled="!selectedDate && !selectedSignal" @click="clearFilters">Reset filter</button>
         </div>
 
