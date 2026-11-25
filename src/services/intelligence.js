@@ -1,6 +1,6 @@
 // Baca sinyal Market Intelligence yang sudah dipublikasikan backend.
-export async function getMarketSignals(filters = {}) {
-  const params = new URLSearchParams({ limit: '200', offset: '0' })
+export async function getMarketSignals(filters = {}, offset = 0) {
+  const params = new URLSearchParams({ limit: '200', offset: String(offset) })
   if (filters.signal_date) params.set('signal_date', filters.signal_date)
   if (filters.signal) params.set('signal', filters.signal)
   const response = await fetch(`/api/v1/market-intelligence/signals?${params}`, { credentials: 'same-origin' })
