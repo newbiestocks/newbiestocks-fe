@@ -10,7 +10,7 @@
 .swal2-container .swal2-icon.swal2-info{border-color:#0891b2;color:#0891b2}
 .swal2-container .swal2-icon.swal2-question{border-color:#3b82f6;color:#3b82f6}
 .swal2-container .ns-alert-actions{gap:8px;margin:22px 0 0}
-.swal2-container .ns-alert-button{min-height:38px;padding:9px 16px;border:1px solid transparent;border-radius:9px;font:600 .84rem/1.2 inherit;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.swal2-container .ns-alert-button{min-height:38px;padding:9px 16px;border:1px solid transparent;border-radius:9px;font-family:inherit;font-size:.84rem;font-weight:600;line-height:1.2;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
 .swal2-container .ns-alert-button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .swal2-container .ns-alert-button:active{transform:translateY(1px)}
 .swal2-container .ns-alert-button-primary{background:var(--blue);color:var(--button-text)}
@@ -19,7 +19,7 @@
 .swal2-container .ns-alert-button-secondary:hover{background:var(--app-bg)}
 .swal2-container .ns-alert-button-danger{background:#dc2626;color:#fff}
 .swal2-container .ns-alert-close{color:var(--muted);border-radius:8px}
-.swal2-container .ns-alert-input{width:100%;height:40px;margin:14px 0 0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:400 .88rem inherit;box-shadow:none}
+.swal2-container .ns-alert-input{width:100%;height:40px;margin:14px 0 0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:.88rem;font-weight:400;box-shadow:none}
 .swal2-container .ns-alert-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 16%,transparent)}
 .swal2-container .ns-alert-validation{margin:8px 0 0;border:0;background:transparent;color:var(--error);font-size:.78rem}
 .swal2-container .ns-alert-toast{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:min(390px,calc(100vw - 32px));padding:15px 16px;border-radius:13px}
