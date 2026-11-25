@@ -56,7 +56,14 @@ export function getFundamentalScore(symbol, filters = {}) {
 }
 
 
-export function getMarketSources(dataType = 'prices') {
+export async function getMarketSources(dataType = 'prices') {
   const params = new URLSearchParams({ data_type: dataType })
-  return fetchStock(`/../market/sources?${params}`)
+  const response = await fetch(`/api/v1/market/sources?${params}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Daftar sumber tidak dapat dimuat')
+    error.status = response.status
+    throw error
+  }
+  return (await response.json()).data
 }
