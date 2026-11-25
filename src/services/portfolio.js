@@ -17,6 +17,7 @@ export const portfolio = {
   valuation: (id, source) => request(`/${id}/valuation?${new URLSearchParams({ source })}`),
   analytics: (id, source) => request(`/${id}/analytics?${new URLSearchParams({ source })}`),
   performance: (id, source, limit = 250) => request(`/${id}/performance?${new URLSearchParams({ source, limit: String(limit) })`),
+  risk: (id, source, lookback = 250) => request(`/${id}/risk?${new URLSearchParams({ source, lookback: String(lookback) })}`),
   transactions: (id, offset = 0) => request(`/${id}/transactions?limit=20&offset=${offset}`),
   trade: (id, body) => request(`/${id}/transactions`, json(body)),
   cashEntries: (id, offset = 0) => request(`/${id}/cash-entries?limit=20&offset=${offset}`),
