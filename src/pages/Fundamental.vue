@@ -1,9 +1,16 @@
 <script setup>
 // Hanya tampilkan observasi yang sudah tersedia dan diimpor pada waktu acuan.
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { getFundamentals, getFundamentalSummary, getFundamentalScore, getMarketSources } from '../services/market'
+import { useSessionStore } from '../stores/session'
 const form = reactive({symbol:'',source:'',as_of:''}), applied = ref(null), rows = ref([]), summary = ref(null), scoreResult = ref(null), sources = ref([]), offset = ref(0), state = ref('idle'), error = ref('')
-getMarketSources('fundamentals').then(items => { sources.value = items }).catch(() => { sources.value = [] })
+const session = useSessionStore()
+onMounted(async () => {
+  await session.loadTheme()
+  try { sources.value = await getMarketSources('fundamentals') } catch { sources.value = [] }
+  const preferred = session.sourcePreferences.fundamental_source
+  if (preferred && sources.value.some(item => item.id === preferred)) form.source = preferred
+})
 async function load(reset = false) {
   if (reset) { applied.value = {...form, symbol:form.symbol.trim().toUpperCase(), source:form.source.trim()}; offset.value = 0 }
   state.value = 'loading'; error.value = ''
