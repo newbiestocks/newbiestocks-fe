@@ -1,7 +1,8 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { runScreener } from '../services/screener'
 import { getMarketSources } from '../services/market'
+import { useSessionStore } from '../stores/session'
 
 const form = reactive({
   source: '',
@@ -21,7 +22,13 @@ const result = ref(null)
 const state = ref('idle')
 const error = ref('')
 const sources = ref([])
-getMarketSources('prices').then(items => { sources.value = items }).catch(() => { sources.value = [] })
+const session = useSessionStore()
+onMounted(async () => {
+  await session.loadTheme()
+  try { sources.value = await getMarketSources('prices') } catch { sources.value = [] }
+  const preferred = session.sourcePreferences.price_source
+  if (preferred && sources.value.some(item => item.id === preferred)) form.source = preferred
+})
 
 const descriptions = {
   trend_following: 'Close di atas SMA 20, SMA 20 di atas SMA 50, dan MACD line di atas signal',
