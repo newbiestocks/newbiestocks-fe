@@ -67,3 +67,14 @@ export async function getMarketSources(dataType = 'prices') {
   }
   return (await response.json()).data
 }
+
+export function compareMarketSources(symbol, filters = {}) {
+  const params = new URLSearchParams({
+    source_a: filters.source_a,
+    source_b: filters.source_b,
+    limit: '250',
+  })
+  if (filters.start) params.set('start', filters.start)
+  if (filters.end) params.set('end', filters.end)
+  return fetchStock(`/${encodeURIComponent(symbol)}/prices/compare?${params}`)
+}
