@@ -53,8 +53,9 @@ inspeksi dahulu. Jangan menimpa struktur tanpa alasan.
 8.  Laporkan ringkasan, file berubah, test yang dijalankan, hasil, dan
     pekerjaan tersisa.
 
-Jangan mengklaim test lulus jika tidak benar-benar dijalankan. Jika
-lingkungan tidak mendukung test, sebutkan dengan jelas.
+Jangan menjalankan test tanpa persetujuan eksplisit pengguna. Jangan
+mengklaim test/build/lint lulus jika tidak benar-benar dijalankan. Catat
+validasi yang sengaja ditunda dan alasannya.
 
 ## 4. Frontend rules
 
@@ -147,8 +148,7 @@ lingkungan tidak mendukung test, sebutkan dengan jelas.
 
 Fitur selesai hanya jika: - implementasi sesuai spesifikasi; -
 permission dan user isolation diuji; - loading/empty/error states
-tersedia; - dark/light dan responsive diperiksa untuk UI; - test relevan
-dijalankan; - dokumentasi dan development log diperbarui; - tidak ada
+tersedia; - dark/light dan responsive diperiksa untuk UI; - test relevan dijalankan setelah fase pengujian disetujui; - dokumentasi dan development log diperbarui; - tidak ada
 secret atau data sensitif dalam diff/log; - keterbatasan yang belum
 selesai dilaporkan.
 
