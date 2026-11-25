@@ -47,6 +47,20 @@ function buildPayload() {
 
 async function execute(reset = false) {
   if (reset) {
+    if (form.strategy === 'custom') {
+      const hasCustomFilter = form.min_rsi !== '' || form.max_rsi !== '' || form.min_volume_ratio !== '' ||
+        form.close_above_sma20 || form.sma20_above_sma50 || form.macd_bullish || form.breakout_20
+      if (!hasCustomFilter) {
+        state.value = 'error'
+        error.value = 'Pilih minimal satu kriteria untuk Custom Screener.'
+        return
+      }
+      if (form.min_rsi !== '' && form.max_rsi !== '' && Number(form.min_rsi) > Number(form.max_rsi)) {
+        state.value = 'error'
+        error.value = 'RSI minimum tidak boleh melebihi RSI maksimum.'
+        return
+      }
+    }
     applied.value = buildPayload()
     after.value = ''
     previous.value = []
@@ -115,7 +129,7 @@ function display(value) {
         </fieldset>
         <p class="intro">{{ descriptions[form.strategy] }}</p>
 
-        <div v-if="form.strategy === 'custom'" class="form-grid account-form">
+        <fieldset v-if="form.strategy === 'custom'" class="form-grid account-form" :disabled="state === 'loading'">
           <label>RSI minimum (opsional)
             <input v-model="form.min_rsi" type="number" min="0" max="100" step="0.01" placeholder="Tidak dibatasi">
           </label>
@@ -129,7 +143,7 @@ function display(value) {
           <label><input v-model="form.sma20_above_sma50" type="checkbox"> SMA 20 di atas SMA 50</label>
           <label><input v-model="form.macd_bullish" type="checkbox"> MACD bullish</label>
           <label><input v-model="form.breakout_20" type="checkbox"> Breakout 20 sesi</label>
-        </div>
+        </fieldset>
 
         <button class="action" type="submit" :disabled="state === 'loading'">Jalankan Screener</button>
       </form>
