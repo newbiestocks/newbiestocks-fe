@@ -24,7 +24,6 @@ const counts = computed(() => ({
   buy: signals.value.filter(row => row.signal === 'BUY').length,
   hold: signals.value.filter(row => row.signal === 'HOLD').length,
   sell: signals.value.filter(row => row.signal === 'SELL').length,
-  watch: signals.value.filter(row => row.signal === 'WATCH').length,
   none: signals.value.filter(row => row.signal === 'NO SIGNAL').length,
 }))
 const rankedSignals = computed(() => [...signals.value]
@@ -50,7 +49,7 @@ async function loadChart(item) {
   chartState.value = 'loading'
   chartError.value = ''
   try {
-    const rows = await getStockHistory(item.symbol, { source: item.source }, 0)
+    const rows = await getStockHistory(item.symbol, { source: item.source, limit: 100 }, 0)
     chartRows.value = Array.isArray(rows) ? rows.slice().reverse().map(row => ({
       date: row.market_date,
       close_price: row.close_price,
@@ -141,7 +140,7 @@ onMounted(loadDashboard)
           <div><strong class="signal-buy">{{ counts.buy }}</strong><span>BUY</span></div>
           <div><strong class="signal-hold">{{ counts.hold }}</strong><span>HOLD</span></div>
           <div><strong class="signal-sell">{{ counts.sell }}</strong><span>SELL</span></div>
-          <div><strong class="signal-watch">{{ counts.watch }}</strong><span>WATCH</span></div>
+          <div><strong class="signal-none">{{ counts.none }}</strong><span>NO SIGNAL</span></div>
         </div>
         <p v-if="signalError" class="dash-error" role="alert">{{ signalError }}</p>
         <div v-else-if="!rankedSignals.length" class="dash-empty">
@@ -191,14 +190,14 @@ onMounted(loadDashboard)
 .dash-signal-counts div{background:var(--app-bg);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
 .dash-signal-counts strong{display:block;font-size:1.15rem;line-height:1.2}
 .dash-signal-counts span{display:block;color:var(--muted);font-size:.65rem;margin-top:3px}
-.signal-buy{color:#16a34a}.signal-hold{color:#3b82f6}.signal-sell{color:#dc2626}.signal-watch{color:#d97706}
+.signal-buy{color:#16a34a}.signal-hold{color:#3b82f6}.signal-sell{color:#dc2626}.signal-none{color:var(--muted)}
 .dash-recommendations{display:grid}
 .dash-recommendations details{border-top:1px solid var(--line);padding:9px 0}
 .dash-recommendations summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;font-size:.82rem}
 .dash-recommendations summary::-webkit-details-marker{display:none}
 .dash-recommendations summary:after{content:'⌄';color:var(--muted);margin-left:auto}
 .dash-badge{font-size:.65rem;font-weight:800;padding:3px 7px;border-radius:99px;background:var(--accent-soft)}
-.badge-buy{color:#15803d;background:#dcfce7}.badge-hold{color:#2563eb;background:#dbeafe}.badge-sell{color:#b91c1c;background:#fee2e2}.badge-watch{color:#b45309;background:#fef3c7}.badge-no-signal{color:var(--muted)}
+.badge-buy{color:#15803d;background:#dcfce7}.badge-hold{color:#2563eb;background:#dbeafe}.badge-sell{color:#b91c1c;background:#fee2e2}.badge-no-signal{color:var(--muted)}
 .dash-score{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
 .dash-reason{padding:7px 10px 2px;color:var(--muted);font-size:.75rem;line-height:1.45}
 .dash-reason p{margin:4px 0}.dash-reason small{display:block;margin-top:7px}
