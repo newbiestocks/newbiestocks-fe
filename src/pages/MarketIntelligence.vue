@@ -7,6 +7,7 @@ const state = ref('loading')
 const error = ref('')
 const selectedSignal = ref('')
 const selectedDate = ref('')
+const offset = ref(0)
 const refreshedAt = ref(null)
 
 const counts = computed(() => ({
@@ -30,15 +31,16 @@ function formatNumber(value) {
 function signalLabel(value) {
   return value === 'NO SIGNAL' ? 'No Signal' : value
 }
-async function load() {
+async function load(nextOffset = 0) {
   state.value = 'loading'
   error.value = ''
   try {
     const result = await getMarketSignals({
       signal_date: selectedDate.value,
       signal: selectedSignal.value,
-    })
+    }, nextOffset)
     rows.value = Array.isArray(result.data) ? result.data : []
+    offset.value = nextOffset
     refreshedAt.value = new Date()
     state.value = 'ready'
   } catch (err) {
@@ -49,9 +51,9 @@ async function load() {
 function clearFilters() {
   selectedSignal.value = ''
   selectedDate.value = ''
-  load()
+  load(0)
 }
-onMounted(load)
+onMounted(() => load(0))
 </script>
 
 <template>
@@ -94,7 +96,7 @@ onMounted(load)
 
     <template v-else>
       <section class="intelligence-kpis" aria-label="Ringkasan sinyal">
-        <article><span>Total dianalisis</span><strong>{{ counts.total }}</strong><small>Simbol dan sumber pada hasil ini</small></article>
+        <article><span>Hasil halaman ini</span><strong>{{ counts.total }}</strong><small>Simbol dan sumber</small></article>
         <article class="kpi-buy"><span>BUY</span><strong>{{ counts.buy }}</strong><small>Konfirmasi teknikal positif</small></article>
         <article class="kpi-hold"><span>HOLD</span><strong>{{ counts.hold }}</strong><small>Belum ada keunggulan jelas</small></article>
         <article class="kpi-sell"><span>SELL</span><strong>{{ counts.sell }}</strong><small>Tekanan teknikal negatif</small></article>
@@ -107,7 +109,7 @@ onMounted(load)
           <span v-if="refreshedAt" class="intelligence-updated">Diperbarui {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) }} WIB</span>
         </div>
         <div class="intelligence-filters">
-          <label>Tanggal sinyal<input v-model="selectedDate" type="date" @change="load"></label>
+          <label>Tanggal sinyal<input v-model="selectedDate" type="date" @change="load(0)"></label>
           <label>Jenis sinyal<select v-model="selectedSignal" @change="load"><option value="">Semua sinyal</option><option value="BUY">BUY</option><option value="HOLD">HOLD</option><option value="SELL">SELL</option><option value="NO SIGNAL">NO SIGNAL</option></select></label>
           <button class="intelligence-clear" type="button" :disabled="!selectedDate && !selectedSignal" @click="clearFilters">Reset filter</button>
         </div>
@@ -144,6 +146,13 @@ onMounted(load)
             </tbody>
           </table>
         </div>
+        <footer class="intelligence-pagination">
+          <span>Halaman {{ Math.floor(offset / 200) + 1 }}</span>
+          <div>
+            <button type="button" :disabled="offset === 0 || state === 'loading'" @click="load(Math.max(0, offset - 200))">← Sebelumnya</button>
+            <button type="button" :disabled="rows.length < 200 || state === 'loading'" @click="load(offset + 200)">Berikutnya →</button>
+          </div>
+        </footer>
       </section>
       <p class="intelligence-disclaimer">Sinyal saat ini merupakan heuristik teknikal dengan konfirmasi fundamental opsional jika data tersedia. Berita, makro, likuiditas, aksi korporasi, dan kalender perdagangan resmi belum menjadi komponen skor. NO SIGNAL berarti prasyarat data belum terpenuhi, bukan rekomendasi untuk membeli atau menjual.</p>
     </template>
@@ -194,7 +203,7 @@ onMounted(load)
 .intelligence-empty strong,.intelligence-state strong{color:var(--ink)}
 .intelligence-empty p,.intelligence-state p{margin:0;font-size:.8rem}
 .intelligence-inline-state{padding:16px 18px;color:var(--muted);font-size:.78rem}
-.intelligence-disclaimer{margin:12px 2px 0;color:var(--muted);font-size:.7rem;line-height:1.5}
+.intelligence-pagination{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.72rem}.intelligence-pagination div{display:flex;gap:8px}.intelligence-pagination button{padding:6px 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:.72rem;text-decoration:none}.intelligence-pagination button:disabled{opacity:.4;cursor:not-allowed}.intelligence-disclaimer{margin:12px 2px 0;color:var(--muted);font-size:.7rem;line-height:1.5}
 .intelligence-spinner{width:22px;height:22px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:900px){.intelligence-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
