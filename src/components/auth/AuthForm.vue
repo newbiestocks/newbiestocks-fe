@@ -10,7 +10,7 @@ const emit = defineEmits(['update:email', 'update:password', 'update:confirmatio
         <button class="action" :disabled="busy" @click="$emit('logout')">Keluar</button>
       </template>
       <form v-else autocomplete="off" @submit.prevent="$emit('submit')">
-        <h2>{{ registering ? 'Buat akun baru' : 'Masuk ke akun' }}</h2><p>{{ registering ? 'Isi data untuk mulai menggunakan newbiestocks.' : 'Masukkan email dan password Anda.' }}</p>
+        <h2>{{ registering ? 'Buat akun baru' : 'Masuk ke akun' }}</h2><p>{{ registering ? 'Isi data untuk mulai menggunakan Newbie Stocks.' : 'Masukkan email dan password Anda.' }}</p>
         <label>Email<input :value="email" @input="emit('update:email', $event.target.value)" type="email" autocomplete="off" required></label>
         <label>Password<input :value="password" @input="emit('update:password', $event.target.value)" type="password" autocomplete="off" :minlength="registering ? 8 : 1" required></label>
         <label v-if="registering">Konfirmasi password<input :value="confirmationPassword" @input="emit('update:confirmationPassword', $event.target.value)" type="password" autocomplete="off" minlength="8" required></label>

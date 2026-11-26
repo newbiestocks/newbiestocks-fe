@@ -55,9 +55,9 @@ onMounted(() => { checkStatus(); restoreSession() })
 </script>
 <template>
   <main class="page">
-    <header class="header"><span class="brand-mark">N</span><strong>newbiestocks</strong><span class="tag">FONDASI</span></header>
+    <header class="header"><span class="brand-mark">N</span><strong>Newbie Stocks</strong><span class="tag">FONDASI</span></header>
     <AuthIntro :status="status" @retry="checkStatus" />
     <AuthForm v-model:email="email" v-model:password="password" v-model:confirmation-password="confirmationPassword" :user="user" :registering="registering" :busy="busy" :auth-error="authError" @submit="registering ? register() : login()" @toggle="toggleForm" @logout="logout" />
-    <footer>newbiestocks - Dibangun untuk membantu proses belajar, bukan menjamin hasil investasi.</footer>
+    <footer>Newbie Stocks - Dibangun untuk membantu proses belajar, bukan menjamin hasil investasi.</footer>
   </main>
 </template>

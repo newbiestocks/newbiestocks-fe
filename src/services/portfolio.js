@@ -20,6 +20,8 @@ export const portfolio = {
   risk: (id, source, lookback = 250) => request(`/${id}/risk?${new URLSearchParams({ source, lookback: String(lookback) })}`),
   transactions: (id, offset = 0) => request(`/${id}/transactions?limit=20&offset=${offset}`),
   trade: (id, body) => request(`/${id}/transactions`, json(body)),
+  trailing: (id, symbol) => request(`/${id}/positions/${encodeURIComponent(symbol)}/trailing`),
+  updateTrailing: (id, symbol, body) => request(`/${id}/positions/${encodeURIComponent(symbol)}/trailing`, json(body)),
   cashEntries: (id, offset = 0) => request(`/${id}/cash-entries?limit=20&offset=${offset}`),
   moveCash: (id, body) => request(`/${id}/cash-entries`, json(body)),
   // Pembatalan membuat entri pembalik di server; riwayat asli tidak dihapus.

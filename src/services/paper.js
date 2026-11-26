@@ -16,4 +16,6 @@ export const paper = {
   account: id => request(`/${id}`),
   orders: (id, offset = 0) => request(`/${id}/orders?limit=20&offset=${offset}`),
   submit: (id, body) => request(`/${id}/orders`, post(body)),
+  trailing: (id, symbol) => request(`/${id}/positions/${encodeURIComponent(symbol)}/trailing`),
+  updateTrailing: (id, symbol, body) => request(`/${id}/positions/${encodeURIComponent(symbol)}/trailing`, post(body)),
 }

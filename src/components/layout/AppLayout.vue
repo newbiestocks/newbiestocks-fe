@@ -7,7 +7,7 @@ import { auth } from '../../services/auth'
 import { useSessionStore } from '../../stores/session'
 import NotificationBell from '../notification/NotificationBell.vue'
 import AccountMenu from './AccountMenu.vue'
-import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
+import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
@@ -32,7 +32,6 @@ const navigation = computed(() => [
   { path:'/intelligence', label:'Market Intelligence', icon:BrainCircuit, permission:'market.view' },
   { path:'/news', label:'Berita', icon:Newspaper },
   { path:'/calendar', label:'Kalender Ekonomi', icon:CalendarDays },
-  { path:'/account', label:'Keamanan Akun', icon:Settings },
   { path:'/source-settings', label:'Sumber Data', icon:Database },
   { path:'/source-comparison', label:'Perbandingan Sumber', icon:GitCompareArrows },
   { path:'/users', label:'Pengguna dan Role', icon:UsersRound, permission:'user.view' },
@@ -56,7 +55,7 @@ async function logout() {
   <div class="app-shell" :class="{ collapsed }">
     <button v-if="open" class="sidebar-overlay" type="button" aria-label="Tutup menu" @click="open = false"></button>
     <aside class="sidebar" :class="{ 'is-open': open }" aria-label="Navigasi utama">
-      <div class="sidebar-brand"><span class="brand-mark">N</span><strong>newbiestocks</strong><button class="sidebar-close" type="button" aria-label="Tutup menu" @click="open = false"><X :size="19" aria-hidden="true" /></button></div>
+      <div class="sidebar-brand"><span class="brand-mark">N</span><strong>Newbie Stocks</strong><button class="sidebar-close" type="button" aria-label="Tutup menu" @click="open = false"><X :size="19" aria-hidden="true" /></button></div>
       <p class="sidebar-label">MENU UTAMA</p>
       <nav>
         <RouterLink v-for="item in navigation" :key="item.path" :to="item.path" exact-active-class="active" :title="item.label">
@@ -64,7 +63,6 @@ async function logout() {
           <span class="nav-label">{{ item.label }}</span>
         </RouterLink>
       </nav>
-      <div class="sidebar-foot"><span>Rekomendasi dan simulasi</span></div>
     </aside>
     <div class="app-main">
       <header class="app-topbar">
@@ -77,8 +75,18 @@ async function logout() {
           <span class="topbar-divider" aria-hidden="true"></span><AccountMenu :user="user" @logout="logout" />
         </div>
       </header>
-      <main class="app-content"><p v-if="error" class="auth-error" role="alert">Keluar gagal: {{ error }}</p><p v-if="profileError" class="auth-error" role="alert">Profil: {{ profileError }}</p><p v-if="session.themeError" class="auth-error" role="alert">Pengaturan tema: {{ session.themeError }}</p><RouterView /></main>
-      <footer class="app-footer">newbiestocks - Informasi dan pencatatan pribadi</footer>
+      <main class="app-content app-content-compact" :class="{ 'stocks-view': route.path === '/stocks' }"><p v-if="error" class="auth-error" role="alert">Keluar gagal: {{ error }}</p><p v-if="profileError" class="auth-error" role="alert">Profil: {{ profileError }}</p><p v-if="session.themeError" class="auth-error" role="alert">Pengaturan tema: {{ session.themeError }}</p><div class="menu-card"><RouterView /></div></main>
     </div>
   </div>
 </template>
+
+<style scoped>
+.app-content.app-content-compact{padding:8px}
+.app-main{grid-template-rows:64px minmax(0,1fr)}
+.menu-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.menu-card :deep(> section > .panel){max-width:none;margin:14px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
+.menu-card :deep(> section > .panel:first-child){margin:0;padding:0;border:0}
+.menu-card :deep(.panel){border-radius:8px}
+.app-content.stocks-view{display:flex;flex-direction:column;overflow:hidden}
+.stocks-view .menu-card{flex:1;min-height:0}
+</style>

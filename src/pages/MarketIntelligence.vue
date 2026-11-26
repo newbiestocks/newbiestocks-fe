@@ -422,7 +422,7 @@ onMounted(() => load(0))
 .intelligence-table-wrap td{padding:12px;border-top:1px solid var(--line);vertical-align:top}
 .ticker-cell{font-weight:800;letter-spacing:.02em}.ticker-cell small{display:block;margin-top:3px;color:var(--muted);font-size:.65rem;font-weight:500;letter-spacing:0;line-height:1.35}.number-cell{font-variant-numeric:tabular-nums}
 .signal-badge{display:inline-flex;padding:4px 8px;border-radius:999px;font-size:.66rem;font-weight:800;white-space:nowrap}
-.signal-buy{background:rgba(22,163,74,.12);color:#16a34a}.signal-hold{background:rgba(59,130,246,.12);color:#3b82f6}.signal-sell{background:rgba(220,38,38,.12);color:#dc2626}.signal-no-signal{background:rgba(100,116,139,.12);color:var(--muted)}
+.signal-buy{background:rgba(22,163,74,.12);color:#16a34a}.signal-hold{background:var(--line);color:var(--muted)}.signal-sell{background:rgba(220,38,38,.12);color:#dc2626}.signal-no-signal{background:rgba(100,116,139,.12);color:var(--muted)}
 .source-label{color:var(--muted);font-size:.7rem}
 .reason-cell{min-width:230px;max-width:390px}
 .reason-cell details summary{cursor:pointer;color:var(--ink);line-height:1.45}
