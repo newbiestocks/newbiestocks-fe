@@ -14,6 +14,11 @@ function number(value) {
 function money(value) {
   return value == null ? '—' : `Rp ${number(value)}`
 }
+function timestamp(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('id-ID', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(date)
+}
 async function load() {
   state.value = 'loading'
   error.value = ''
@@ -52,7 +57,8 @@ onMounted(load)
             <td>{{ money(row.high_price) }}</td>
             <td>{{ money(row.low_price) }}</td>
             <td>{{ number(row.volume) }}</td>
-            <td>{{ number(row.frequency) }}</td>\n            <td>{{ timestamp(row.fetched_at) }}</td>
+            <td>{{ number(row.frequency) }}</td>
+            <td>{{ timestamp(row.fetched_at) }}</td>
           </tr>
         </tbody>
       </table>
