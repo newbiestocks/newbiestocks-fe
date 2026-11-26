@@ -22,10 +22,10 @@ const chartError = ref('')
 const refreshedAt = ref(null)
 
 const counts = computed(() => ({
-  buy: marketCoverage.value?.buy_signal_symbols ?? signals.value.filter(row => row.signal === 'BUY').length,
-  hold: marketCoverage.value?.hold_signal_symbols ?? signals.value.filter(row => row.signal === 'HOLD').length,
-  sell: marketCoverage.value?.sell_signal_symbols ?? signals.value.filter(row => row.signal === 'SELL').length,
-  none: marketCoverage.value?.no_signal_symbols ?? signals.value.filter(row => row.signal === 'NO SIGNAL').length,
+  buy: marketCoverage.value ? marketCoverage.value.buy_signal_symbols : null,
+  hold: marketCoverage.value ? marketCoverage.value.hold_signal_symbols : null,
+  sell: marketCoverage.value ? marketCoverage.value.sell_signal_symbols : null,
+  none: marketCoverage.value ? marketCoverage.value.no_signal_symbols : null,
 }))
 const rankedSignals = computed(() => [...signals.value]
   .sort((a, b) => Number(b.score ?? -1) - Number(a.score ?? -1))
@@ -139,11 +139,12 @@ onMounted(loadDashboard)
           <div><h2>Sinyal emiten</h2><p>Ringkasan seluruh emiten aktif di master; daftar di bawah adalah preview kandidat.</p></div>
           <RouterLink to="/intelligence" class="dash-link">Lihat semua →</RouterLink>
         </div>
+        <p v-if="!marketCoverage" class="dash-disclaimer">Cakupan universe belum tersedia; total sinyal tidak ditampilkan agar tidak disalahartikan sebagai hitungan seluruh emiten.</p>
         <div class="dash-signal-counts">
-          <div><strong class="signal-buy">{{ counts.buy }}</strong><span>BUY</span></div>
-          <div><strong class="signal-hold">{{ counts.hold }}</strong><span>HOLD</span></div>
-          <div><strong class="signal-sell">{{ counts.sell }}</strong><span>SELL</span></div>
-          <div><strong class="signal-none">{{ counts.none }}</strong><span>NO SIGNAL</span></div>
+          <div><strong class="signal-buy">{{ formatNumber(counts.buy) }}</strong><span>BUY</span></div>
+          <div><strong class="signal-hold">{{ formatNumber(counts.hold) }}</strong><span>HOLD</span></div>
+          <div><strong class="signal-sell">{{ formatNumber(counts.sell) }}</strong><span>SELL</span></div>
+          <div><strong class="signal-none">{{ formatNumber(counts.none) }}</strong><span>NO SIGNAL</span></div>
         </div>
         <p v-if="signalError" class="dash-error" role="alert">{{ signalError }}</p>
         <div v-else-if="!rankedSignals.length" class="dash-empty">
