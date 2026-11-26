@@ -209,3 +209,112 @@
 .stocks-page .stock-indicator-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:850px){.stocks-page .stock-detail-grid{grid-template-columns:minmax(0,1fr)}.stocks-page .stock-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.stocks-page .stock-detail-dropdown{padding:12px}.stocks-page .stock-detail-subheading{align-items:flex-start;flex-direction:column}.stocks-page .stock-detail-subheading>span{text-align:left}.stocks-page .stock-fundamental-list>div{font-size:.7rem}}
+
+/* Global visual contract for every authenticated menu. */
+.app-content{min-width:0;overflow-x:hidden}
+.app-content>section:not(.dashboard-content){width:100%;min-width:0}
+.app-content .page-heading,
+.app-content .news-heading,
+.app-content .intelligence-heading,
+.app-content .dash-head{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+  margin:0 0 18px;min-width:0
+}
+.app-content .page-heading>div,
+.app-content .news-heading>div,
+.app-content .intelligence-heading>div,
+.app-content .dash-head>div{min-width:0}
+.app-content .page-heading h1,
+.app-content .news-heading h1,
+.app-content .intelligence-heading h1,
+.app-content .dash-head h1{
+  margin:4px 0 6px;font-size:clamp(1.45rem,2.2vw,2rem);
+  line-height:1.2;letter-spacing:-.04em;overflow-wrap:anywhere
+}
+.app-content .page-heading .intro,
+.app-content .news-heading .intro,
+.app-content .intelligence-heading .intelligence-intro,
+.app-content .dash-description{
+  max-width:760px;margin:0;color:var(--muted);font-size:.82rem;line-height:1.5
+}
+.app-content>section:not(.dashboard-content)>.panel,
+.app-content>section:not(.dashboard-content)>.market-panel,
+.app-content>section:not(.dashboard-content)>.favorite-panel{
+  width:100%;max-width:none;min-width:0;margin:14px 0;padding:18px;
+  border:1px solid var(--line);border-radius:12px;background:var(--surface)
+}
+.app-content .panel>h2,
+.app-content .market-panel>h2,
+.app-content .favorite-panel>h2{
+  margin:0 0 8px;font-size:.98rem;line-height:1.35;letter-spacing:-.02em
+}
+.app-content .panel>p,
+.app-content .market-panel>p,
+.app-content .favorite-panel>p{
+  color:var(--muted);font-size:.8rem;line-height:1.5
+}
+.app-content .panel table,
+.app-content .market-panel table,
+.app-content .favorite-panel table{
+  width:100%;border-collapse:collapse;font-size:.78rem
+}
+.app-content .panel th,.app-content .panel td,
+.app-content .market-panel th,.app-content .market-panel td,
+.app-content .favorite-panel th,.app-content .favorite-panel td{
+  padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle
+}
+.app-content .panel th,
+.app-content .market-panel th,
+.app-content .favorite-panel th{color:var(--muted);font-size:.7rem;font-weight:700}
+.app-content .market-table-wrap,
+.app-content .market-panel .market-table-wrap,
+.app-content .panel .market-table-wrap{max-width:100%;overflow-x:auto}
+.app-content .form-grid{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.app-content .form-grid label{min-width:150px;flex:1;color:var(--muted);font-size:.78rem;font-weight:650}
+.app-content .form-grid input,
+.app-content .form-grid select,
+.app-content .form-grid textarea{
+  min-height:39px;width:100%;padding:9px 11px;border:1px solid var(--line);
+  border-radius:8px;background:var(--surface);color:var(--ink);font:inherit
+}
+.app-content input:focus-visible,
+.app-content select:focus-visible,
+.app-content textarea:focus-visible,
+.app-content button:focus-visible,
+.app-content a:focus-visible{
+  outline:2px solid var(--blue);outline-offset:2px
+}
+.app-content button:disabled{opacity:.55;cursor:not-allowed}
+.app-content .action,
+.app-content button.action{
+  min-height:36px;padding:8px 13px;border:1px solid var(--blue);
+  border-radius:8px;background:var(--blue);color:var(--button-text);
+  font-size:.78rem;font-weight:700;text-decoration:none
+}
+.app-content .favorite-pagination{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+.app-content .favorite-pagination button,
+.app-content .stock-reset,
+.app-content .intelligence-clear{
+  min-height:34px;padding:6px 10px;border:1px solid var(--line);
+  border-radius:8px;background:var(--surface);color:var(--muted);
+  font-size:.75rem;text-decoration:none
+}
+.app-content .equity-chart{width:100%;min-width:0}
+.app-content .chart-frame{max-width:100%;overflow:hidden}
+@media(max-width:700px){
+  .app-content .page-heading,.app-content .news-heading,
+  .app-content .intelligence-heading,.app-content .dash-head{
+    flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:14px
+  }
+  .app-content .page-heading h1,.app-content .news-heading h1,
+  .app-content .intelligence-heading h1,.app-content .dash-head h1{font-size:1.45rem}
+  .app-content>section:not(.dashboard-content)>.panel,
+  .app-content>section:not(.dashboard-content)>.market-panel,
+  .app-content>section:not(.dashboard-content)>.favorite-panel{padding:13px}
+  .app-content .form-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  .app-content .form-grid label{min-width:0}
+  .app-content .panel table{min-width:640px}
+}
+@media(prefers-reduced-motion:reduce){
+  .app-content *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
