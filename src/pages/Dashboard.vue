@@ -187,7 +187,7 @@ onMounted(loadDashboard)
             </div>
           </details>
         </div>
-        <p class="dash-disclaimer">Sinyal yang tersedia saat ini berasal dari heuristik teknikal, bukan prediksi ML terlatih.</p>
+        <p class="dash-disclaimer">Skor menggabungkan heuristik teknikal/fundamental dengan sentimen judul berita berbobot 10% bila tersedia. Ini bukan prediksi ML terlatih atau probabilitas keberhasilan.</p>
       </section>
 
       <div class="dash-support-grid">
