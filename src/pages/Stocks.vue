@@ -1,6 +1,7 @@
 <script setup>
 // Data berasal dari impor tersimpan dan selalu diberi label historis.
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import BaseSelect from '../components/BaseSelect.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getStockHistory, getStockIndicators, getStockSymbols, getMarketSources, getFundamentalSummary } from '../services/market'
@@ -15,6 +16,7 @@ const expandedSymbol = ref('')
 const detail = ref({ history: [], fundamentals: null, source: '', latest: null })
 const detailState = ref('idle'), detailError = ref('')
 const session = useSessionStore()
+const route = useRoute()
 
 async function loadSymbols() {
   symbolState.value = 'loading'
@@ -127,6 +129,17 @@ onMounted(async () => {
   filters.source = session.sourcePreferences.price_source || ''
   try { sources.value = await getMarketSources('prices') } catch { sources.value = [] }
   await loadSymbols()
+  const requestedSymbol = String(route.query.symbol || '').trim().toUpperCase()
+  if (requestedSymbol && /^[A-Z0-9]{1,12}$/.test(requestedSymbol)) {
+    await toggleStock(requestedSymbol)
+  }
+})
+
+watch(() => route.query.symbol, async value => {
+  const requestedSymbol = String(value || '').trim().toUpperCase()
+  if (requestedSymbol && /^[A-Z0-9]{1,12}$/.test(requestedSymbol) && expandedSymbol.value !== requestedSymbol) {
+    await toggleStock(requestedSymbol)
+  }
 })
 </script>
 
