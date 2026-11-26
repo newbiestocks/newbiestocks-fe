@@ -3,12 +3,15 @@ import { computed, onMounted, ref } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getStockHistory } from '../services/market'
-import { getMarketCoverage, getMarketSignals, createTradingPlan } from '../services/intelligence'
+import { getMarketCoverage, getMarketRegime, getMarketSignals, createTradingPlan } from '../services/intelligence'
 
 const rows = ref([])
 const coverage = ref(null)
 const coverageState = ref('loading')
 const coverageError = ref('')
+const marketRegime = ref(null)
+const marketRegimeState = ref('loading')
+const marketRegimeError = ref('')
 const state = ref('loading')
 const error = ref('')
 const selectedSignal = ref('')
@@ -54,12 +57,13 @@ async function load(nextOffset = 0) {
   state.value = 'loading'
   error.value = ''
   coverageError.value = ''
-  const [signalsResult, coverageResult] = await Promise.allSettled([
+  const [signalsResult, coverageResult, regimeResult] = await Promise.allSettled([
     getMarketSignals({
       signal_date: selectedDate.value,
       signal: selectedSignal.value,
     }, nextOffset),
     getMarketCoverage(selectedDate.value),
+    getMarketRegime(selectedDate.value),
   ])
 
   if (signalsResult.status === 'fulfilled') {
@@ -82,6 +86,16 @@ async function load(nextOffset = 0) {
     coverage.value = null
     coverageError.value = coverageResult.reason?.message || 'Cakupan data belum dapat dimuat.'
     coverageState.value = 'error'
+  }
+
+  if (regimeResult.status === 'fulfilled') {
+    marketRegime.value = regimeResult.value.data || null
+    marketRegimeState.value = 'ready'
+    marketRegimeError.value = ''
+  } else {
+    marketRegime.value = null
+    marketRegimeError.value = regimeResult.reason?.message || 'Kondisi pasar belum dapat dimuat.'
+    marketRegimeState.value = 'error'
   }
 }
 function tradingKey(item) { return item.symbol + ':' + item.source }
@@ -189,6 +203,24 @@ onMounted(() => load(0))
           </div>
         </div>
         <p class="coverage-note">Cakupan mengikuti isi master emiten yang diimpor. Angka ini bukan bukti bahwa master CSV sudah identik dengan seluruh daftar resmi IDX. Harga yang tidak tersedia tidak diisi atau diperkirakan.</p>
+      </template>
+    </section>
+
+    <section class="regime-panel" aria-label="Kondisi pasar dan kekuatan sektor">
+      <div class="regime-heading"><div><h2>Kondisi pasar</h2><p>Breadth emiten dan partisipasi sektor dari satu sumber harga.</p></div><span v-if="marketRegime?.signal_date">Acuan {{ formatDate(marketRegime.signal_date) }}</span></div>
+      <p v-if="marketRegimeState === 'loading'" class="coverage-state">Menghitung breadth pasar...</p>
+      <p v-else-if="marketRegimeState === 'error'" class="coverage-state" role="status">{{ marketRegimeError }}</p>
+      <template v-else-if="marketRegime">
+        <div class="regime-summary">
+          <div :class="['regime-status', 'regime-' + marketRegime.regime.toLowerCase()]"><span>Market breadth</span><strong>{{ marketRegime.regime === 'INSUFFICIENT_DATA' ? 'Data belum cukup' : marketRegime.regime }}</strong></div>
+          <div><span>Advancers / Decliners</span><strong>{{ formatNumber(marketRegime.advancers) }} / {{ formatNumber(marketRegime.decliners) }}</strong></div>
+          <div><span>Di atas SMA20</span><strong>{{ marketRegime.above_sma20_pct == null ? '—' : formatNumber(marketRegime.above_sma20_pct) + '%' }}</strong><small>{{ formatNumber(marketRegime.sma20_sample) }} emiten</small></div>
+          <div><span>Di atas SMA50</span><strong>{{ marketRegime.above_sma50_pct == null ? '—' : formatNumber(marketRegime.above_sma50_pct) + '%' }}</strong><small>{{ formatNumber(marketRegime.sma50_sample) }} emiten</small></div>
+          <div><span>Cakupan harga</span><strong>{{ formatNumber(marketRegime.price_covered_symbols) }} / {{ formatNumber(marketRegime.universe_total) }}</strong><small>{{ marketRegime.coverage_pct == null ? '—' : formatNumber(marketRegime.coverage_pct) + '%' }}</small></div>
+          <div><span>Rata-rata perubahan</span><strong>{{ marketRegime.average_change_pct == null ? '—' : formatNumber(marketRegime.average_change_pct) + '%' }}</strong></div>
+        </div>
+        <div v-if="marketRegime.sectors?.length" class="regime-sector-table"><h3>Kekuatan sektor IDX-IC</h3><div class="coverage-source-table"><table><thead><tr><th>Sektor</th><th>Emiten</th><th>Rata-rata perubahan</th><th>Di atas SMA20</th><th>Naik / Turun</th></tr></thead><tbody><tr v-for="sector in marketRegime.sectors" :key="sector.sector_code"><td>{{ sector.sector_name }}</td><td>{{ formatNumber(sector.symbols) }}</td><td>{{ sector.average_change_pct == null ? '—' : formatNumber(sector.average_change_pct) + '%' }}</td><td>{{ sector.above_sma20_pct == null ? '—' : formatNumber(sector.above_sma20_pct) + '%' }}</td><td>{{ formatNumber(sector.advancers) }} / {{ formatNumber(sector.decliners) }}</td></tr></tbody></table></div></div>
+        <p class="regime-note">Ini indikator breadth emiten, bukan prediksi IHSG. Regime tidak diterbitkan jika cakupan di bawah 30 emiten atau 30% universe. Hanya data yang tersedia pada cutoff publikasi 20:45 WIB yang digunakan.</p>
       </template>
     </section>
 
@@ -374,4 +406,16 @@ onMounted(() => load(0))
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:900px){.intelligence-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.coverage-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.intelligence-page{padding:14px}.coverage-panel{padding:11px}.coverage-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.coverage-heading{flex-direction:column;gap:4px}.intelligence-heading{gap:10px}.intelligence-heading h1{font-size:1.45rem}.intelligence-intro{font-size:.78rem}.intelligence-refresh{padding:8px 10px;font-size:.72rem}.intelligence-config{gap:7px;padding:9px;font-size:.7rem}.config-note{width:100%;margin-left:14px}.intelligence-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.intelligence-kpis article{padding:10px}.intelligence-kpis strong{font-size:1.3rem}.intelligence-panel-head{align-items:flex-start;padding:14px}.intelligence-filters{padding:0 14px 12px}.intelligence-filters label{flex:1;min-width:130px}.intelligence-filters input,.intelligence-filters select{min-width:0;width:100%}.intelligence-table-wrap table{min-width:850px}}
+
+.regime-panel{margin:18px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text)}
+.regime-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.regime-heading h2,.regime-sector-table h3{margin:0;font-size:15px}.regime-heading p,.regime-note{margin:5px 0 0;color:var(--muted);font-size:12px}.regime-heading>span{font-size:11px;color:var(--muted)}
+.regime-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.regime-summary>div{min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--app-bg)}
+.regime-summary span,.regime-summary small{display:block;color:var(--muted);font-size:11px}.regime-summary strong{display:block;margin-top:6px;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.regime-summary small{margin-top:3px}
+.regime-status strong{font-size:14px}.regime-bullish strong{color:var(--success,#16a34a)}.regime-bearish strong{color:var(--danger,#dc2626)}.regime-mixed strong{color:var(--warning,#d97706)}.regime-insufficient_data strong{color:var(--muted)}
+.regime-sector-table{margin-top:16px}.regime-sector-table h3{margin-bottom:8px}
+.regime-note{margin-top:12px;line-height:1.5}
+@media(max-width:1100px){.regime-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.regime-panel{padding:13px}.regime-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.regime-heading{flex-direction:column}}
 </style>
