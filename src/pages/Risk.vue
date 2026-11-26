@@ -13,7 +13,14 @@ async function calculate() {
 }
 </script>
 <template>
-  <section><p class="eyebrow">SIMULASI</p><h1>Kalkulator risiko</h1><p class="intro">Perkiraan ukuran posisi long berdasarkan parameter yang Anda masukkan. Tidak membuat order.</p>
+  <section>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">SIMULASI</p>
+        <h1>Kalkulator risiko</h1>
+        <p class="intro">Perkiraan ukuran posisi long berdasarkan parameter yang Anda masukkan. Tidak membuat order.</p>
+      </div>
+    </header>
     <section class="panel"><h2>Parameter posisi</h2><p>Fraksi 0,01 berarti 1%. Batas alokasi dihitung dari total ekuitas dan belum memperhitungkan posisi atau paparan yang sudah ada. Likuiditas adalah batas jumlah saham yang Anda tentukan sendiri.</p>
       <form @submit.prevent="calculate"><fieldset class="form-grid risk-form" :disabled="busy">
         <label>Ekuitas (Rp)<input v-model="input.equity" type="text" inputmode="decimal" required></label>
