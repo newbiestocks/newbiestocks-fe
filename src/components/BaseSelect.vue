@@ -150,7 +150,7 @@ watch(() => props.modelValue, () => {
 
 <style scoped>
 .base-select{position:relative;display:block;width:100%;min-width:0;color:var(--ink);font:inherit}
-.base-select__native{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.base-select .base-select__native{position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;background:none;color:transparent;font-size:1px;line-height:1px;pointer-events:none}
 .base-select__trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:38px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;line-height:1.35;text-align:left;text-decoration:none;cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
 .base-select__trigger:hover{border-color:var(--blue)}
 .base-select__trigger:focus-visible{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
