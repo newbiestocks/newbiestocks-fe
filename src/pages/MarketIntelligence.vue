@@ -17,6 +17,7 @@ const offset = ref(0)
 const hasMore = ref(false)
 const refreshedAt = ref(null)
 const tradingInputs = ref({})
+const tradingPeaks = ref({})
 const tradingPlans = ref({})
 const tradingErrors = ref({})
 const tradingLoading = ref({})
@@ -85,11 +86,17 @@ async function load(nextOffset = 0) {
 }
 function tradingKey(item) { return item.symbol + ':' + item.source }
 async function calculatePlan(item) {
- const key = tradingKey(item); const entry = Number(tradingInputs.value[key]);
+ const key = tradingKey(item); const entry = Number(tradingInputs.value[key]); const peakRaw = tradingPeaks.value[key];
  if (!Number.isFinite(entry) || entry <= 0) { tradingErrors.value[key] = 'Masukkan harga entry yang valid dan lebih besar dari nol.'; return }
+ const payload = { entry_price: entry }
+ if (peakRaw !== undefined && peakRaw !== '') payload.peak_price = Number(peakRaw)
  tradingLoading.value[key] = true; tradingErrors.value[key] = '';
- try { const result = await createTradingPlan(item.symbol, item.source, { entry_price: entry }); tradingPlans.value[key] = result.data; const history = await getStockHistory(item.symbol, { source: item.source, limit: 60 }, 0); tradingCharts.value[key] = Array.isArray(history) ? history.slice().reverse().map(row => ({ date: row.market_date, close_price: row.close_price })).filter(row => row.close_price != null) : [] }
- catch (err) { tradingErrors.value[key] = err.message || 'Trading plan tidak dapat dihitung.'; tradingPlans.value[key] = null }
+ try {
+   const result = await createTradingPlan(item.symbol, item.source, payload)
+   tradingPlans.value[key] = result.data
+   try { const history = await getStockHistory(item.symbol, { source: item.source, limit: 60 }, 0); tradingCharts.value[key] = Array.isArray(history) ? history.slice().reverse().map(row => ({ date: row.market_date, close_price: row.close_price })).filter(row => row.close_price != null) : [] }
+   catch { tradingCharts.value[key] = [] }
+ } catch (err) { tradingErrors.value[key] = err.message || 'Trading plan tidak dapat dihitung.'; tradingPlans.value[key] = null }
  finally { tradingLoading.value[key] = false }
 }
 function clearFilters() {
@@ -221,6 +228,7 @@ onMounted(() => load(0))
                         <p>Masukkan harga entry rencana untuk menghitung Stop Loss, Trailing Stop, dan Take Profit dari histori sumber ini.</p>
                         <div class="trading-plan-controls">
                           <input v-model="tradingInputs[tradingKey(item)]" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Harga entry (Rp)" :aria-label="'Harga entry ' + item.symbol">
+                          <input v-model="tradingPeaks[tradingKey(item)]" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Peak harga (opsional)" :aria-label="'Peak harga ' + item.symbol">
                           <button type="button" :disabled="tradingLoading[tradingKey(item)]" @click="calculatePlan(item)">{{ tradingLoading[tradingKey(item)] ? 'Menghitung...' : 'Hitung level' }}</button>
                         </div>
                         <p v-if="tradingErrors[tradingKey(item)]" class="trading-plan-error" role="alert">{{ tradingErrors[tradingKey(item)] }}</p>
@@ -323,7 +331,7 @@ onMounted(() => load(0))
 .signal-detail strong{color:var(--ink)}.signal-detail ul{margin:4px 0 10px;padding-left:17px}.signal-detail small{font-size:.66rem}
 .trading-plan-box{margin:12px 0;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--app-bg)}
 .trading-plan-box>strong{font-size:.75rem}.trading-plan-box>p{margin:4px 0 9px;font-size:.68rem;color:var(--muted)}
-.trading-plan-controls{display:flex;gap:7px;max-width:430px}.trading-plan-controls input{flex:1;min-width:0;height:33px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.74rem}
+.trading-plan-controls{display:flex;gap:7px;max-width:560px}.trading-plan-controls input{flex:1;min-width:0;width:0;height:33px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.74rem}
 .trading-plan-controls button{padding:0 11px;border:1px solid var(--blue);border-radius:7px;background:var(--blue);color:var(--button-text);font-size:.7rem;font-weight:700}.trading-plan-controls button:disabled{opacity:.55}
 .trading-plan-error{color:var(--error)!important;font-size:.7rem!important}.trading-plan-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
 .trading-plan-levels div{min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.trading-plan-levels span{display:block;color:var(--muted);font-size:.62rem}
