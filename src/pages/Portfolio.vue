@@ -1,6 +1,7 @@
 <script setup>
 // Pencatatan manual: tidak mengirim order atau terhubung ke broker.
 import { onMounted, ref, watch } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { portfolio } from '../services/portfolio'
 import { Undo2 } from 'lucide-vue-next'
 import { askReason, confirmAction, showSuccess } from '../shared/alert'
@@ -100,7 +101,6 @@ async function reverseEntry(kind, item) {
   } catch (err) { error.value = err.message } finally { busy.value = false }
 }
 onMounted(loadAccounts)
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 <template>
   <section class="portfolio-page">
