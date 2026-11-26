@@ -186,7 +186,7 @@ onMounted(() => load(0))
             <thead><tr><th>Saham</th><th>Sinyal</th><th>Skor</th><th>Probabilitas / confidence</th><th>Tanggal data</th><th>Sumber</th><th>Alasan utama</th></tr></thead>
             <tbody>
               <tr v-for="item in rows" :key="`${item.symbol}-${item.source}`">
-                <td class="ticker-cell">{{ item.symbol }}</td>
+                <td class="ticker-cell">{{ item.symbol }}<small v-if="item.issuer_name">{{ item.issuer_name }}</small></td>
                 <td><span class="signal-badge" :class="`signal-${item.signal.toLowerCase().replace(' ', '-')}`">{{ signalLabel(item.signal) }}</span></td>
                 <td class="number-cell">{{ formatNumber(item.score) }}</td>
                 <td class="number-cell">{{ item.confidence == null ? 'Belum dikalibrasi' : formatNumber(item.confidence) + '%' }}</td>
@@ -265,7 +265,7 @@ onMounted(() => load(0))
 .intelligence-table-wrap table{width:100%;border-collapse:collapse;text-align:left;font-size:.76rem}
 .intelligence-table-wrap th{padding:10px 12px;color:var(--muted);background:color-mix(in srgb,var(--surface) 88%,var(--app-bg));font-size:.66rem;font-weight:700;white-space:nowrap}
 .intelligence-table-wrap td{padding:12px;border-top:1px solid var(--line);vertical-align:top}
-.ticker-cell{font-weight:800;letter-spacing:.02em}.number-cell{font-variant-numeric:tabular-nums}
+.ticker-cell{font-weight:800;letter-spacing:.02em}.ticker-cell small{display:block;margin-top:3px;color:var(--muted);font-size:.65rem;font-weight:500;letter-spacing:0;line-height:1.35}.number-cell{font-variant-numeric:tabular-nums}
 .signal-badge{display:inline-flex;padding:4px 8px;border-radius:999px;font-size:.66rem;font-weight:800;white-space:nowrap}
 .signal-buy{background:rgba(22,163,74,.12);color:#16a34a}.signal-hold{background:rgba(59,130,246,.12);color:#3b82f6}.signal-sell{background:rgba(220,38,38,.12);color:#dc2626}.signal-no-signal{background:rgba(100,116,139,.12);color:var(--muted)}
 .source-label{color:var(--muted);font-size:.7rem}
