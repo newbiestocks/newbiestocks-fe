@@ -1,6 +1,6 @@
 // Ambil observasi yang tersimpan, tanpa menghubungi provider dari browser.
-export async function getMarketOverview(offset = 0) {
-  const response = await fetch(`/api/v1/market/overview?limit=20&offset=${offset}`, { credentials: 'same-origin' })
+export async function getMarketOverview(offset = 0, limit = 20) {
+  const response = await fetch(`/api/v1/market/overview?limit=${limit}&offset=${offset}`, { credentials: 'same-origin' })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     const error = new Error(typeof body.detail === 'string' ? body.detail : 'Data pasar tidak dapat dimuat')
