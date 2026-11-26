@@ -158,7 +158,9 @@ onMounted(loadDashboard)
         </template>
       </section>
 
-      <BeiEodSummary />\n\n      <section class="dash-signal-card">
+      <BeiEodSummary />
+
+      <section class="dash-signal-card">
         <div class="dash-section-head">
           <div><h2>Sinyal emiten</h2><p>Ringkasan seluruh emiten aktif di master; daftar di bawah adalah preview kandidat.</p></div>
           <RouterLink to="/intelligence" class="dash-link">Lihat semua →</RouterLink>
