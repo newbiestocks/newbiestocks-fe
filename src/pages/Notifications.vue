@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { notifications, notificationSettings } from '../services/notifications'
-const rows=ref([]), unread=ref(0), enabled=ref(true),state=ref('loading'),error=ref(''),busy=ref(false),offset=ref(0)
+const rows=ref([]), unread=ref(0), enabled=ref(false),state=ref('loading'),error=ref(''),busy=ref(false),offset=ref(0)
 async function load(){state.value='loading';error.value='';try{const [list,setting]=await Promise.all([notifications.list(offset.value),notificationSettings.get()]);rows.value=list.data;unread.value=list.meta.unread_count;enabled.value=setting.in_app_enabled;state.value='ready'}catch(e){error.value=e.message;state.value=e.status===403?'denied':'error'}}
 async function read(id){busy.value=true;try{await notifications.markRead(id);await load()}catch(e){error.value=e.message}finally{busy.value=false}}
 async function readAll(){busy.value=true;try{await notifications.markAllRead();await load()}catch(e){error.value=e.message}finally{busy.value=false}}
