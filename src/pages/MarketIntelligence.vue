@@ -111,9 +111,11 @@ onMounted(() => load(0))
       <template v-else-if="coverage">
         <div class="coverage-metrics">
           <article><span>Universe aktif</span><strong>{{ formatNumber(coverage.universe_total) }}</strong><small>Emiten pada master CSV</small></article>
-          <article><span>Data harga tersedia</span><strong>{{ formatNumber(coverage.price_covered_symbols) }}</strong><small>{{ formatNumber(coverage.price_missing_symbols) }} belum memiliki harga tersimpan</small></article>
+          <article><span>Data harga tersimpan</span><strong>{{ formatNumber(coverage.price_covered_symbols) }}</strong><small>{{ formatNumber(coverage.price_missing_symbols) }} belum memiliki histori</small></article>
+          <article><span>Harga segar</span><strong>{{ formatNumber(coverage.fresh_price_symbols) }}</strong><small>Data maksimum berumur 5 hari</small></article>
+          <article><span>Harga usang</span><strong>{{ formatNumber(coverage.stale_price_symbols) }}</strong><small>Melewati batas kesegaran 5 hari</small></article>
           <article><span>Sudah diproses</span><strong>{{ formatNumber(coverage.signal_covered_symbols) }}</strong><small>{{ formatNumber(coverage.signal_missing_symbols) }} belum memiliki hasil sinyal</small></article>
-          <article><span>Sinyal teknikal</span><strong>{{ formatNumber(coverage.valid_signal_symbols) }}</strong><small>BUY, HOLD, atau SELL dengan data valid</small></article>
+          <article><span>Sinyal teknikal valid</span><strong>{{ formatNumber(coverage.valid_signal_symbols) }}</strong><small>BUY, HOLD, atau SELL</small></article>
           <article><span>NO SIGNAL</span><strong>{{ formatNumber(coverage.no_signal_symbols) }}</strong><small>Prasyarat data belum terpenuhi</small></article>
         </div>
         <div v-if="coverage.sources?.length" class="coverage-sources">
@@ -216,7 +218,7 @@ onMounted(() => load(0))
 .coverage-panel{margin:0 0 16px;padding:15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .coverage-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
 .coverage-heading h2{margin:0 0 4px;font-size:.95rem}.coverage-heading p,.coverage-heading>span{margin:0;color:var(--muted);font-size:.72rem}
-.coverage-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.coverage-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .coverage-metrics article{min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--app-bg)}
 .coverage-metrics span,.coverage-metrics small{display:block;color:var(--muted);font-size:.67rem;line-height:1.4}
 .coverage-metrics strong{display:block;margin:5px 0;font-size:1.25rem;font-variant-numeric:tabular-nums}
