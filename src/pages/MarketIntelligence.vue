@@ -86,18 +86,46 @@ async function load(nextOffset = 0) {
 }
 function tradingKey(item) { return item.symbol + ':' + item.source }
 async function calculatePlan(item) {
- const key = tradingKey(item); const entry = Number(tradingInputs.value[key]); const peakRaw = tradingPeaks.value[key];
- if (!Number.isFinite(entry) || entry <= 0) { tradingErrors.value[key] = 'Masukkan harga entry yang valid dan lebih besar dari nol.'; return }
- const payload = { entry_price: entry }
- if (peakRaw !== undefined && peakRaw !== '') payload.peak_price = Number(peakRaw)
- tradingLoading.value[key] = true; tradingErrors.value[key] = '';
- try {
-   const result = await createTradingPlan(item.symbol, item.source, payload)
-   tradingPlans.value[key] = result.data
-   try { const history = await getStockHistory(item.symbol, { source: item.source, limit: 60 }, 0); tradingCharts.value[key] = Array.isArray(history) ? history.slice().reverse().map(row => ({ date: row.market_date, close_price: row.close_price })).filter(row => row.close_price != null) : [] }
-   catch { tradingCharts.value[key] = [] }
- } catch (err) { tradingErrors.value[key] = err.message || 'Trading plan tidak dapat dihitung.'; tradingPlans.value[key] = null }
- finally { tradingLoading.value[key] = false }
+  const key = tradingKey(item)
+  const entry = Number(tradingInputs.value[key])
+  const peakRaw = tradingPeaks.value[key]
+  if (!Number.isFinite(entry) || entry <= 0) {
+    tradingErrors.value[key] = 'Masukkan harga entry yang valid dan lebih besar dari nol.'
+    return
+  }
+  const payload = { entry_price: entry }
+  if (peakRaw !== undefined && peakRaw !== '') {
+    const peak = Number(peakRaw)
+    if (!Number.isFinite(peak) || peak < entry) {
+      tradingErrors.value[key] = 'Peak harus berupa angka valid dan tidak boleh lebih rendah dari entry.'
+      return
+    }
+    payload.peak_price = peak
+  }
+
+  tradingLoading.value[key] = true
+  tradingErrors.value[key] = ''
+  tradingPlans.value[key] = null
+  tradingCharts.value[key] = []
+  try {
+    const result = await createTradingPlan(item.symbol, item.source, payload)
+    tradingPlans.value[key] = result.data
+    try {
+      const history = await getStockHistory(item.symbol, { source: item.source, limit: 60 }, 0)
+      tradingCharts.value[key] = Array.isArray(history)
+        ? history.slice().reverse()
+          .map(row => ({ date: row.market_date, close_price: row.close_price }))
+          .filter(row => row.close_price != null)
+        : []
+    } catch {
+      // Perhitungan level tetap ditampilkan meski histori chart tidak tersedia.
+      tradingCharts.value[key] = []
+    }
+  } catch (err) {
+    tradingErrors.value[key] = err.message || 'Trading plan tidak dapat dihitung.'
+  } finally {
+    tradingLoading.value[key] = false
+  }
 }
 function clearFilters() {
   selectedSignal.value = ''
