@@ -53,3 +53,12 @@ onMounted(load)
               <small>Artifact SHA-256: {{ previews[model.id].artifact_hash }}</small>
               <p role="note">Ini bukan confidence, sinyal BUY/HOLD/SELL, rekomendasi, atau prediksi produksi.</p>
             </section><small>Dataset SHA-256: {{ model.dataset_hash }}<br>Artifact SHA-256: {{ model.artifact_hash }}</small></article><div class="favorite-pagination"><button v-if="offset > 0" @click="offset -= 20; load()">Sebelumnya</button><button v-if="rows.length === 20" @click="offset += 20; load()">Berikutnya</button></div></template></section></section></template>
+
+
+<style scoped>
+.deployment-gate{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--app-bg)}
+.deployment-gate h3{margin:0 0 7px;font-size:.82rem}
+.deployment-blocked{display:inline-flex;margin:2px 0 5px;color:var(--warning,#d97706);font-size:.72rem;font-weight:800;letter-spacing:.03em}
+.deployment-gate p,.deployment-gate ul{color:var(--muted);font-size:.72rem;line-height:1.5}
+.deployment-gate ul{margin:6px 0 0;padding-left:18px}
+</style>
