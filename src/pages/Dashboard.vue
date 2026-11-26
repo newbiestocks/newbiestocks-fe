@@ -4,6 +4,7 @@ import { useSessionStore } from '../stores/session'
 import FavoriteList from '../components/favorites/FavoriteList.vue'
 import DataStatus from '../components/market/DataStatus.vue'
 import StockTicker from '../components/market/StockTicker.vue'
+import BeiEodSummary from '../components/market/BeiEodSummary.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getMarketOverview, getStockHistory } from '../services/market'
 import { getMarketCoverage, getMarketSignals } from '../services/intelligence'
@@ -156,6 +157,8 @@ onMounted(loadDashboard)
           <p v-else-if="!marketError" class="dash-empty">Belum ada data pasar yang diimpor.</p>
         </template>
       </section>
+
+      <BeiEodSummary />
 
       <section class="dash-signal-card">
         <div class="dash-section-head">
