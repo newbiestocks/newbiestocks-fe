@@ -88,3 +88,7 @@ Urutan yang disarankan: sepakati cakupan fase dan data yang sah; selesaikan keam
 - Yahoo Finance/yfinance: tetap hanya untuk riset/penggunaan personal opt-in, bukan feed multi-user default. Tidak ada izin redistribusi yang diasumsikan.
 - Importer backend pada branch `feat/market-data-coverage-trust` mendukung kolom kode, nama emiten, dan papan pencatatan. Ia tidak mengambil harga secara default; Yahoo memerlukan flag eksplisit.
 - Tidak ada provider harga otomatis dengan hak multi-user dan cakupan seluruh IDX yang sudah diverifikasi. Dashboard/Market Intelligence menampilkan coverage dari master CSV dan data tersimpan agar kekosongan tidak disamarkan.
+
+## Status sinkronisasi provider
+
+Backend pada branch `feat/market-data-coverage-trust` mencatat status provider harga melalui tabel `provider_sync` dan mengembalikan daftar provider dari endpoint status sistem. Komponen Status Data menampilkan status, waktu percobaan terakhir, dan waktu sukses terakhir untuk provider yang tercatat. Ini adalah status proses ingestion, bukan jaminan bahwa semua emiten atau seluruh rentang histori sudah tercakup.
