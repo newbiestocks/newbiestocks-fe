@@ -5,6 +5,7 @@ import { getNews } from '../services/news'
 
 const rows = ref([])
 const status = ref(null)
+const providerStatuses = ref([])
 const offset = ref(0)
 const state = ref('loading')
 const error = ref('')
@@ -41,6 +42,7 @@ async function load(nextOffset = offset.value) {
     const result = await getNews(nextOffset)
     rows.value = Array.isArray(result.data) ? result.data : []
     status.value = result.meta?.provider_status ?? null
+    providerStatuses.value = Array.isArray(result.meta?.provider_statuses) ? result.meta.provider_statuses : []
     offset.value = nextOffset
     state.value = 'ready'
   } catch (err) {
@@ -97,6 +99,13 @@ onMounted(() => load(0))
     <div class="news-source-note">
       <span class="news-source-dot" aria-hidden="true"></span>
       <span>Data berita berasal dari GDELT dan feed RSS/Atom publik yang dikonfigurasi. Waktu terindeks mengikuti timestamp sumber dan dapat berbeda dari waktu publikasi.</span>
+    </div>
+
+    <div v-if="providerStatuses.length" class="news-provider-status" aria-label="Status sinkronisasi sumber berita">
+      <span v-for="provider in providerStatuses" :key="provider.provider" class="news-provider-status-item" :class="`is-${provider.status}`">
+        <span class="news-provider-status-dot" aria-hidden="true"></span>
+        {{ provider.provider }} · {{ statusLabel(provider) }}
+      </span>
     </div>
 
     <section v-if="state === 'loading' && !rows.length" class="panel news-state" aria-live="polite">
