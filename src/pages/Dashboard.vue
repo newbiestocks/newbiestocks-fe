@@ -136,7 +136,7 @@ onMounted(loadDashboard)
 
       <section class="dash-signal-card">
         <div class="dash-section-head">
-          <div><h2>Sinyal emiten</h2><p>Hasil Market Intelligence yang tersedia saat ini.</p></div>
+          <div><h2>Sinyal emiten</h2><p>Ringkasan seluruh universe aktif; daftar di bawah adalah preview kandidat.</p></div>
           <RouterLink to="/intelligence" class="dash-link">Lihat semua →</RouterLink>
         </div>
         <div class="dash-signal-counts">
