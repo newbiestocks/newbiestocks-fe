@@ -1,6 +1,7 @@
 <script setup>
 // Data berasal dari impor tersimpan dan selalu diberi label historis.
 import { onMounted, reactive, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getStockHistory, getStockIndicators, getStockSymbols, getMarketSources } from '../services/market'
 import { useSessionStore } from '../stores/session'
@@ -34,7 +35,6 @@ onMounted(async () => {
   try { sources.value = await getMarketSources('prices') } catch { sources.value = [] }
   await loadSymbols()
 })
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 <template>
   <section><p class="eyebrow">DATA HISTORIS</p><h1>Data saham</h1><p class="intro">Telusuri penutupan yang sudah diimpor. Data ini bukan realtime dan daftar simbol bukan master emiten resmi.</p>
