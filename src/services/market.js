@@ -146,3 +146,18 @@ export function compareMarketSources(symbol, filters = {}) {
   if (filters.end) params.set('end', filters.end)
   return fetchStock(`/${encodeURIComponent(symbol)}/prices/compare?${params}`)
 }
+
+export async function getBeiEodSummary(filters = {}) {
+  const params = new URLSearchParams({ limit: String(filters.limit || 100), offset: String(filters.offset || 0) })
+  if (filters.symbol) params.set('symbol', filters.symbol)
+  if (filters.start) params.set('start', filters.start)
+  if (filters.end) params.set('end', filters.end)
+  const response = await fetch(`/api/v1/market/bei-eod?${params}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Ringkasan BEI tidak dapat dimuat')
+    error.status = response.status
+    throw error
+  }
+  return (await response.json()).data
+}
