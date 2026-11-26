@@ -1,6 +1,7 @@
 <script setup>
 // Backtest multi-strategy ini hanya simulasi research dengan data point-in-time.
 import { onMounted, reactive, ref, watch } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { confirmAction } from '../shared/alert'
 import { backtest } from '../services/backtest'
@@ -28,7 +29,6 @@ async function submit() {
   } catch (err) { error.value = err.message } finally { busy.value = false }
 }
 onMounted(load)
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 <template>
   <section><p class="eyebrow">SIMULASI HISTORIS</p><h1>Backtest Strategi</h1><p class="intro">Simulasi terbatas, bukan prediksi atau jaminan. Data harus sudah tersedia pada waktu keputusan historis.</p>
