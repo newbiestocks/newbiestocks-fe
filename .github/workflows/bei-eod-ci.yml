@@ -1,9 +1,6 @@
 name: Frontend CI
 
 on:
-  push:
-    branches:
-      - feat/bei-eod-dashboard-summary
   pull_request:
 
 permissions:
