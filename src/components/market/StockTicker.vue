@@ -74,7 +74,7 @@ function change(value) {
 .ticker-change{font-size:.68rem;font-weight:750;font-variant-numeric:tabular-nums}
 .positive{color:#16a34a}.negative{color:#dc2626}.neutral{color:var(--muted)}
 .ticker-bottom svg{width:76px;height:30px;flex:0 0 76px;overflow:visible}
-.line-up{stroke:#16a34a}.line-down{stroke:#dc2626}
+.line-up{stroke:#16a34a;stroke-dasharray:180;stroke-dashoffset:180;animation:ticker-draw 1.1s ease forwards}.line-down{stroke:#dc2626;stroke-dasharray:180;stroke-dashoffset:180;animation:ticker-draw 1.1s ease forwards}\n@keyframes ticker-draw{to{stroke-dashoffset:0}}
 .ticker-no-chart{font-size:.6rem;color:var(--muted)}
 .ticker-empty{font-size:.78rem;color:var(--muted);padding:8px}
 @media(max-width:600px){.ticker-card{flex-basis:158px}}
