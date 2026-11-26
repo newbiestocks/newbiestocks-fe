@@ -1,6 +1,7 @@
 <script setup>
 // Hanya tampilkan observasi yang sudah tersedia dan diimpor pada waktu acuan.
 import { onMounted, reactive, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { getFundamentals, getFundamentalSummary, getFundamentalScore, getMarketSources } from '../services/market'
 import { useSessionStore } from '../stores/session'
 const form = reactive({symbol:'',source:'',as_of:''}), applied = ref(null), rows = ref([]), summary = ref(null), scoreResult = ref(null), sources = ref([]), offset = ref(0), state = ref('idle'), error = ref('')
@@ -19,7 +20,6 @@ async function load(reset = false) {
 }
 function time(value) { return new Intl.DateTimeFormat('id-ID', {dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(value)) + ' WIB' }
 function safeLink(value) { try { const url = new URL(value); return ['http:','https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '' } catch { return '' } }
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 <template>
   <section><p class="eyebrow">DATA LAPORAN</p><h1>Fundamental</h1><p class="intro">Lihat metrik yang diimpor beserta periode dan sumbernya. Nilai belum diverifikasi secara otomatis.</p><section class="panel"><h2>Cari metrik</h2><p>Waktu acuan menggunakan WIB. Tanpa waktu acuan, hasil memakai data yang sudah diimpor sampai sekarang. Data yang diimpor belakangan tidak dianggap tersedia pada tanggal sebelumnya.</p><form @submit.prevent="load(true)"><fieldset class="form-grid account-form" :disabled="state === 'loading'"><label>Simbol<input v-model="form.symbol" maxlength="16" pattern="[A-Za-z0-9.^-]{1,16}" required></label><label>Sumber<BaseSelect v-model="form.source" :options="[{ value: '', label: 'Semua sumber' }, ...sources.map(item => ({ value: item.id, label: `${item.label} (${item.records} data)` }))]" /></label><label>Waktu acuan (WIB)<input v-model="form.as_of" type="datetime-local"></label><button class="action">Cari</button></fieldset></form><p v-if="state === 'idle'">Masukkan simbol untuk mencari.</p><p v-else-if="state === 'loading'">Memuat fundamental...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin melihat data.</p><p v-else-if="state === 'error'" role="alert">{{ error }} <button @click="load()">Coba lagi</button></p><template v-else>
