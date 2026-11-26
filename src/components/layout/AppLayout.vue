@@ -7,7 +7,7 @@ import { auth } from '../../services/auth'
 import { useSessionStore } from '../../stores/session'
 import NotificationBell from '../notification/NotificationBell.vue'
 import AccountMenu from './AccountMenu.vue'
-import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
+import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, Clock3, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
@@ -35,6 +35,7 @@ const navigation = computed(() => [
   { path:'/account', label:'Keamanan Akun', icon:Settings },
   { path:'/source-settings', label:'Sumber Data', icon:Database },
   { path:'/source-comparison', label:'Perbandingan Sumber', icon:GitCompareArrows },
+  { path:'/market-sync-settings', label:'Pengaturan Sinkronisasi', icon:Clock3, permission:'market.sync.config.manage' },
   { path:'/users', label:'Pengguna dan Role', icon:UsersRound, permission:'user.view' },
   { path:'/audit', label:'Audit Akses', icon:ClipboardList, permission:'system.audit' },
   { path:'/models', label:'Registry Model', icon:BrainCircuit, permission:'model.manage' },
