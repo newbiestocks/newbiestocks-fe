@@ -116,6 +116,7 @@ function time(value) {
 function display(value) {
   return value === null || value === undefined ? '—' : value
 }
+import BaseSelect from '../components/BaseSelect.vue'
 </script>
 
 <template>
@@ -129,19 +130,10 @@ function display(value) {
       <form @submit.prevent="execute(true)">
         <fieldset class="form-grid account-form" :disabled="state === 'loading'">
           <label>Sumber data
-            <select v-model="form.source" required>
-              <option value="" disabled>Pilih sumber harga</option>
-              <option v-for="item in sources" :key="item.id" :value="item.id">{{ item.label }} ({{ item.records }} data)</option>
-            </select>
+            <BaseSelect v-model="form.source" :required="true" :options="[{ value: '', label: 'Pilih sumber harga', disabled: true }, ...sources.map(item => ({ value: item.id, label: `${item.label} (${item.records} data)` }))]" />
           </label>
           <label>Preset strategi
-            <select v-model="form.strategy">
-              <option value="trend_following">Trend Following</option>
-              <option value="momentum">Momentum</option>
-              <option value="breakout">Breakout</option>
-              <option value="volume_spike">Volume Spike</option>
-              <option value="custom">Custom Screener</option>
-            </select>
+            <BaseSelect v-model="form.strategy" :options="[{ value: 'trend_following', label: 'Trend Following' }, { value: 'momentum', label: 'Momentum' }, { value: 'breakout', label: 'Breakout' }, { value: 'volume_spike', label: 'Volume Spike' }, { value: 'custom', label: 'Custom Screener' }]" />
           </label>
         </fieldset>
         <p class="intro">{{ descriptions[form.strategy] }}</p>
