@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useSessionStore } from '../stores/session'
 import FavoriteList from '../components/favorites/FavoriteList.vue'
 import DataStatus from '../components/market/DataStatus.vue'
+import StockTicker from '../components/market/StockTicker.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getMarketOverview, getStockHistory } from '../services/market'
 import { getMarketCoverage, getMarketSignals } from '../services/intelligence'
@@ -12,6 +13,7 @@ const marketRows = ref([])
 const signals = ref([])
 const marketCoverage = ref(null)
 const chartRows = ref([])
+const tickerItems = ref([])
 const selectedMarket = ref(null)
 const state = ref('loading')
 const profileError = ref('')
@@ -61,6 +63,23 @@ async function loadChart(item) {
     chartError.value = err.message || 'Grafik historis tidak dapat dimuat.'
     chartState.value = 'error'
   }
+}
+async function loadTickerCharts(items) {
+  const unique = [...new Map(items.map(item => [item.symbol, item])).values()].slice(0, 8)
+  const results = await Promise.allSettled(unique.map(async item => {
+    const rows = await getStockHistory(item.symbol, { source: item.source, limit: 16 }, 0)
+    const points = Array.isArray(rows) ? rows.slice().reverse().map(row => ({
+      date: row.market_date,
+      close_price: row.close_price,
+    })).filter(row => row.close_price != null && Number.isFinite(Number(row.close_price))) : []
+    const last = points.at(-1)
+    const previous = points.at(-2)
+    const changePct = last && previous && Number(previous.close_price) !== 0
+      ? (Number(last.close_price) - Number(previous.close_price)) / Number(previous.close_price) * 100
+      : null
+    return { symbol: item.symbol, source: item.source, points, lastPrice: last?.close_price ?? item.close_price ?? null, changePct }
+  }))
+  tickerItems.value = results.filter(result => result.status === 'fulfilled').map(result => result.value)
 }
 async function loadDashboard() {
   state.value = 'loading'
@@ -185,8 +204,8 @@ onMounted(loadDashboard)
 .dash-refresh{background:var(--blue);color:var(--button-text);border:1px solid var(--blue);border-radius:8px;padding:8px 13px;font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap}
 .dash-refresh:disabled{opacity:.55;cursor:wait}
 .dash-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:14px;align-items:start}
-.dash-market-card,.dash-signal-card,.dash-support-grid>:deep(.favorite-panel),.dash-support-grid>:deep(.panel){min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;max-width:none}
-.dash-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.dash-ticker-section,.dash-market-card,.dash-signal-card,.dash-support-grid>:deep(.favorite-panel),.dash-support-grid>:deep(.panel){min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;max-width:none}
+.dash-ticker-section{grid-column:1/-1;min-width:0;background:transparent}\n.dash-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
 .dash-section-head h2{font-size:.98rem;margin:0 0 4px;letter-spacing:-.02em}
 .dash-chip{background:var(--accent-soft);color:var(--blue);padding:4px 8px;border-radius:7px;font-size:.7rem;font-weight:700;white-space:nowrap}
 .dash-link{font-size:.75rem;color:var(--blue);text-decoration:none;white-space:nowrap}
