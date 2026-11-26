@@ -88,7 +88,7 @@ async function loadDashboard() {
   chartError.value = ''
   const [profile, market, intelligence, coverageResult] = await Promise.allSettled([
     session.loadProfile(),
-    getMarketOverview(0),
+    getMarketOverview(0, 100),
     getMarketSignals({}, 0),
     getMarketCoverage(),
   ])
