@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
+import EquityCurve from '../components/charts/EquityCurve.vue'
+import { getStockHistory } from '../services/market'
 import { getMarketCoverage, getMarketSignals, createTradingPlan } from '../services/intelligence'
 
 const rows = ref([])
@@ -18,6 +20,7 @@ const tradingInputs = ref({})
 const tradingPlans = ref({})
 const tradingErrors = ref({})
 const tradingLoading = ref({})
+const tradingCharts = ref({})
 
 const counts = computed(() => ({
   total: rows.value.length,
@@ -85,7 +88,7 @@ async function calculatePlan(item) {
  const key = tradingKey(item); const entry = Number(tradingInputs.value[key]);
  if (!Number.isFinite(entry) || entry <= 0) { tradingErrors.value[key] = 'Masukkan harga entry yang valid dan lebih besar dari nol.'; return }
  tradingLoading.value[key] = true; tradingErrors.value[key] = '';
- try { const result = await createTradingPlan(item.symbol, item.source, { entry_price: entry }); tradingPlans.value[key] = result.data }
+ try { const result = await createTradingPlan(item.symbol, item.source, { entry_price: entry }); tradingPlans.value[key] = result.data; const history = await getStockHistory(item.symbol, { source: item.source, limit: 60 }, 0); tradingCharts.value[key] = Array.isArray(history) ? history.slice().reverse().map(row => ({ date: row.market_date, close_price: row.close_price })).filter(row => row.close_price != null) : [] }
  catch (err) { tradingErrors.value[key] = err.message || 'Trading plan tidak dapat dihitung.'; tradingPlans.value[key] = null }
  finally { tradingLoading.value[key] = false }
 }
@@ -232,6 +235,18 @@ onMounted(() => load(0))
                           <div><span>ATR 14 · Risiko</span><strong>{{ formatNumber(tradingPlans[tradingKey(item)].atr_14) }} · {{ formatNumber(tradingPlans[tradingKey(item)].risk_percent) }}%</strong></div>
                         </div>
                         <small v-if="tradingPlans[tradingKey(item)]" class="trading-plan-disclaimer">{{ tradingPlans[tradingKey(item)].disclaimer }}</small>
+                        <div v-if="tradingPlans[tradingKey(item)] && tradingCharts[tradingKey(item)]?.length" class="trading-plan-chart">
+                          <strong>Level risiko pada grafik historis</strong>
+                          <EquityCurve :points="tradingCharts[tradingKey(item)]" value-key="close_price" prefix="Rp " label="Grafik harga historis dengan level trading plan"
+                            :reference-lines="[
+                              { label: 'Entry', value: tradingPlans[tradingKey(item)].entry_price, kind: 'entry' },
+                              { label: 'Stop Loss', value: tradingPlans[tradingKey(item)].stop_loss, kind: 'stop' },
+                              { label: 'Trailing', value: tradingPlans[tradingKey(item)].trailing_stop.current, kind: 'trailing' },
+                              { label: 'TP1', value: tradingPlans[tradingKey(item)].take_profit.tp_1, kind: 'target' },
+                              { label: 'TP2', value: tradingPlans[tradingKey(item)].take_profit.tp_2, kind: 'target' },
+                              { label: 'TP3', value: tradingPlans[tradingKey(item)].take_profit.tp_3, kind: 'target' }
+                            ]" />
+                        </div>
                       </section>
                       <small>Data {{ formatDate(item.market_date) }} · {{ item.data_status }} · Target trading belum ditentukan.</small>
                     </div>
@@ -313,7 +328,7 @@ onMounted(() => load(0))
 .trading-plan-error{color:var(--error)!important;font-size:.7rem!important}.trading-plan-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
 .trading-plan-levels div{min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.trading-plan-levels span{display:block;color:var(--muted);font-size:.62rem}
 .trading-plan-levels strong{display:block;margin-top:4px;font-size:.73rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.plan-negative{color:var(--error)}.plan-positive{color:#16a34a}
-.trading-plan-disclaimer{display:block;margin-top:8px;color:var(--muted);line-height:1.45}@media(max-width:700px){.trading-plan-levels{grid-template-columns:repeat(2,minmax(0,1fr))}.trading-plan-controls{max-width:none}}
+.trading-plan-disclaimer{display:block;margin-top:8px;color:var(--muted);line-height:1.45}.trading-plan-chart{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.trading-plan-chart>strong{display:block;margin-bottom:7px;font-size:.7rem}@media(max-width:700px){.trading-plan-levels{grid-template-columns:repeat(2,minmax(0,1fr))}.trading-plan-controls{max-width:none}}
 .intelligence-empty,.intelligence-state{display:grid;justify-items:center;text-align:center;gap:7px;padding:48px 18px;color:var(--muted)}
 .intelligence-empty strong,.intelligence-state strong{color:var(--ink)}
 .intelligence-empty p,.intelligence-state p{margin:0;font-size:.8rem}
