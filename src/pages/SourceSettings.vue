@@ -68,9 +68,13 @@ async function save() {
 
 <template>
   <section>
-    <p class="eyebrow">PREFERENSI DATA</p>
-    <h1>Pengaturan Sumber Data</h1>
-    <p class="intro">Atur sumber utama pasar dan verifikasi kandidat. Preferensi tersimpan di akun; rekap harian tetap memakai konfigurasi jadwal dan sumber yang sudah ada.</p>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">PREFERENSI DATA</p>
+        <h1>Pengaturan Sumber Data</h1>
+        <p class="intro">Atur sumber utama pasar dan verifikasi kandidat. Preferensi tersimpan di akun; rekap harian tetap memakai konfigurasi jadwal dan sumber yang sudah ada.</p>
+      </div>
+    </header>
 
     <section class="panel">
       <h2>Sumber pasar utama</h2>

@@ -121,9 +121,13 @@ function display(value) {
 
 <template>
   <section>
-    <p class="eyebrow">FILTER INDIKATOR TERSIMPAN</p>
-    <h1>Stock Screener</h1>
-    <p class="intro">Temukan saham berdasarkan indikator OHLCV historis yang sudah dihitung dan disimpan di database. Screener tidak mengunduh data provider saat pencarian dan hasilnya bukan rekomendasi investasi.</p>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">FILTER INDIKATOR TERSIMPAN</p>
+        <h1>Stock Screener</h1>
+        <p class="intro">Temukan saham berdasarkan indikator OHLCV historis yang sudah dihitung dan disimpan di database. Screener tidak mengunduh data provider saat pencarian dan hasilnya bukan rekomendasi investasi.</p>
+      </div>
+    </header>
 
     <section class="panel">
       <h2>Strategi screener</h2>

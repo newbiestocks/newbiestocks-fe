@@ -41,7 +41,14 @@ async function submit() {
 onMounted(loadAccounts)
 </script>
 <template>
-  <section><p class="eyebrow">SIMULASI SAJA</p><h1>Paper trading</h1><p class="intro">Latihan menggunakan kas virtual dan harga manual. Tidak ada order broker atau transaksi uang sungguhan.</p>
+  <section>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">SIMULASI SAJA</p>
+        <h1>Paper trading</h1>
+        <p class="intro">Latihan menggunakan kas virtual dan harga manual. Tidak ada order broker atau transaksi uang sungguhan.</p>
+      </div>
+    </header>
     <p v-if="state === 'loading'">Memuat akun simulasi...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin paper trading.</p><p v-else-if="state === 'error'" role="alert">{{ error }} <button @click="loadAccounts">Coba lagi</button></p>
     <template v-else><section class="panel"><h2>Buat akun simulasi</h2><p>Fraksi 0,01 berarti 1%. Angka bawaan hanya contoh, bukan tarif broker. Pengaturan akun belum dapat diubah setelah dibuat.</p><form @submit.prevent="createAccount"><fieldset class="form-grid risk-form" :disabled="busy"><label>Nama<input v-model="settings.name" maxlength="80" required></label><label>Kas virtual awal (Rp)<input v-model="settings.initial_cash" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" required></label><label>Fraksi fee beli<input v-model="settings.buy_fee" inputmode="decimal" required></label><label>Fraksi fee jual<input v-model="settings.sell_fee" inputmode="decimal" required></label><label>Fraksi slippage<input v-model="settings.slippage" inputmode="decimal" required></label><label>Fraksi risiko per transaksi<input v-model="settings.risk_fraction" inputmode="decimal" required></label><label>Fraksi risiko total<input v-model="settings.max_portfolio_risk" inputmode="decimal" required></label><label>Fraksi alokasi per saham<input v-model="settings.max_allocation" inputmode="decimal" required></label><label>Saham per lot<input v-model.number="settings.lot_size" type="number" min="1" max="1000000" step="1" required></label><label>Maksimum posisi<input v-model.number="settings.max_positions" type="number" min="1" max="100" step="1" required></label><button class="action">Buat akun</button></fieldset></form></section>
     <section class="panel"><h2>Akun simulasi</h2><p v-if="!accounts.length">Belum ada akun pada halaman ini.</p><div v-else class="market-table-wrap"><table><thead><tr><th>Nama</th><th>Kas virtual (Rp)</th><th>Aksi</th></tr></thead><tbody><tr v-for="item in accounts" :key="item.id"><td>{{ item.name }}</td><td>{{ item.cash }}</td><td><button :disabled="busy" @click="selectAccount(item)">Buka</button></td></tr></tbody></table></div><div class="favorite-pagination"><button v-if="accountOffset > 0" @click="accountOffset -= 20; loadAccounts()">Sebelumnya</button><button v-if="accounts.length === 20" @click="accountOffset += 20; loadAccounts()">Berikutnya</button></div></section>
