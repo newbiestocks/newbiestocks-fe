@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { useSessionStore } from '../stores/session'
 import { getMarketSources } from '../services/market'
 
@@ -48,7 +49,6 @@ async function save() {
     saving.value = false
   }
 }
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 
 <template>
