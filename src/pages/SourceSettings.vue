@@ -48,6 +48,7 @@ async function save() {
     saving.value = false
   }
 }
+import BaseSelect from '../components/BaseSelect.vue'
 </script>
 
 <template>
@@ -60,10 +61,7 @@ async function save() {
       <h2>Sumber harga dan teknikal</h2>
       <p>Dipakai sebagai pilihan awal untuk riwayat harga dan Stock Screener. Indikator tetap dihitung terpisah untuk setiap sumber.</p>
       <label>Sumber harga
-        <select v-model="form.price_source" :disabled="loading || saving">
-          <option value="">Tidak ada default (pilih manual)</option>
-          <option v-for="item in priceSources" :key="item.id" :value="item.id">{{ item.label }} · {{ item.records }} observasi</option>
-        </select>
+        <BaseSelect v-model="form.price_source" :disabled="loading || saving" :options="[{ value: '', label: 'Tidak ada default (pilih manual)' }, ...priceSources.map(item => ({ value: item.id, label: `${item.label} · ${item.records} observasi` }))]" />
       </label>
     </section>
 
@@ -71,10 +69,7 @@ async function save() {
       <h2>Sumber fundamental</h2>
       <p>Dipakai sebagai pilihan awal pada pencarian metrik fundamental. Sumber yang tersedia berasal dari laporan yang benar-benar sudah diimpor.</p>
       <label>Sumber fundamental
-        <select v-model="form.fundamental_source" :disabled="loading || saving">
-          <option value="">Semua sumber (tanpa default)</option>
-          <option v-for="item in fundamentalSources" :key="item.id" :value="item.id">{{ item.label }} · {{ item.records }} observasi</option>
-        </select>
+        <BaseSelect v-model="form.fundamental_source" :disabled="loading || saving" :options="[{ value: '', label: 'Semua sumber (tanpa default)' }, ...fundamentalSources.map(item => ({ value: item.id, label: `${item.label} · ${item.records} observasi` }))]" />
       </label>
     </section>
 
