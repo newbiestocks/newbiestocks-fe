@@ -7,6 +7,7 @@ const props = defineProps({
   valueKey: { type: String, default: 'equity' },
   label: { type: String, default: 'Grafik estimasi nilai ekuitas' },
   prefix: { type: String, default: '' },
+  referenceLines: { type: Array, default: () => [] },
 })
 // Ruang di kiri untuk label sumbu Y; ukuran viewBox tetap agar proporsi tidak terdistorsi.
 const W = 600, H = 240, L = 64, R = 14, T = 14, B = 26
@@ -15,7 +16,8 @@ const values = computed(() => props.points.map(item => Number(item[props.valueKe
 const scale = computed(() => {
   const v = values.value
   if (!v.length) return null
-  const min = Math.min(...v), max = Math.max(...v)
+  const refs = props.referenceLines.map(line => Number(line.value)).filter(Number.isFinite)
+  const min = Math.min(...v, ...refs), max = Math.max(...v, ...refs)
   // Rentang nol (semua nilai sama) diberi bantalan agar garis berada di tengah.
   const pad = max === min ? Math.abs(max || 1) * 0.05 : (max - min) * 0.08
   return { lo: min - pad, hi: max + pad }
@@ -56,6 +58,7 @@ const active = computed(() => (hover.value === null || !props.points[hover.value
           <text :x="L - 8" :y="tick.y + 4" text-anchor="end" class="chart-axis">{{ tick.text }}</text>
         </g>
         <polygon v-if="area" :points="area" class="chart-area" />
+        <g v-for="reference in referenceLines" :key="reference.label"><line :x1="L" :x2="W - R" :y1="yAt(Number(reference.value))" :y2="yAt(Number(reference.value))" :class="'chart-reference chart-reference-' + (reference.kind || 'entry')" vector-effect="non-scaling-stroke" /><text :x="W - R - 3" :y="yAt(Number(reference.value)) - 4" text-anchor="end" class="chart-reference-label">{{ reference.label }} {{ prefix }}{{ fmt.format(Number(reference.value)) }}</text></g>
         <polyline :points="line" class="chart-line" vector-effect="non-scaling-stroke" />
         <circle v-if="points.length === 1" :cx="coords[0][0]" :cy="coords[0][1]" r="4" class="chart-dot" />
         <g v-if="active">
@@ -70,3 +73,10 @@ const active = computed(() => (hover.value === null || !props.points[hover.value
     <div v-if="points.length" class="equity-chart-labels"><span>{{ points[0].date }}</span><span>{{ points[points.length - 1].date }} - {{ prefix }}{{ points[points.length - 1][valueKey] }}</span></div>
   </div>
 </template>
+
+<style scoped>
+.chart-reference{stroke-width:1.3;stroke-dasharray:5 4}
+.chart-reference-entry{stroke:#2563eb}.chart-reference-stop{stroke:#dc2626}
+.chart-reference-trailing{stroke:#d97706}.chart-reference-target{stroke:#16a34a}
+.chart-reference-label{font-size:9px;fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+</style>

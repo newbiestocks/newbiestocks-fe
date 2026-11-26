@@ -3,14 +3,17 @@ import { computed, onMounted, ref } from 'vue'
 import { useSessionStore } from '../stores/session'
 import FavoriteList from '../components/favorites/FavoriteList.vue'
 import DataStatus from '../components/market/DataStatus.vue'
+import StockTicker from '../components/market/StockTicker.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getMarketOverview, getStockHistory } from '../services/market'
-import { getMarketSignals } from '../services/intelligence'
+import { getMarketCoverage, getMarketSignals } from '../services/intelligence'
 
 const session = useSessionStore()
 const marketRows = ref([])
 const signals = ref([])
+const marketCoverage = ref(null)
 const chartRows = ref([])
+const tickerItems = ref([])
 const selectedMarket = ref(null)
 const state = ref('loading')
 const profileError = ref('')
@@ -21,10 +24,10 @@ const chartError = ref('')
 const refreshedAt = ref(null)
 
 const counts = computed(() => ({
-  buy: signals.value.filter(row => row.signal === 'BUY').length,
-  hold: signals.value.filter(row => row.signal === 'HOLD').length,
-  sell: signals.value.filter(row => row.signal === 'SELL').length,
-  none: signals.value.filter(row => row.signal === 'NO SIGNAL').length,
+  buy: marketCoverage.value ? marketCoverage.value.buy_signal_symbols : null,
+  hold: marketCoverage.value ? marketCoverage.value.hold_signal_symbols : null,
+  sell: marketCoverage.value ? marketCoverage.value.sell_signal_symbols : null,
+  none: marketCoverage.value ? marketCoverage.value.no_signal_symbols : null,
 }))
 const rankedSignals = computed(() => [...signals.value]
   .sort((a, b) => Number(b.score ?? -1) - Number(a.score ?? -1))
@@ -61,22 +64,40 @@ async function loadChart(item) {
     chartState.value = 'error'
   }
 }
+async function loadTickerCharts(items) {
+  const unique = [...new Map(items.map(item => [item.symbol, item])).values()].slice(0, 8)
+  const results = await Promise.allSettled(unique.map(async item => {
+    const rows = await getStockHistory(item.symbol, { source: item.source, limit: 16 }, 0)
+    const points = Array.isArray(rows) ? rows.slice().reverse().map(row => ({
+      date: row.market_date,
+      close_price: row.close_price,
+    })).filter(row => row.close_price != null && Number.isFinite(Number(row.close_price))) : []
+    const last = points.at(-1)
+    const previous = points.at(-2)
+    const changePct = last && previous && Number(previous.close_price) !== 0
+      ? (Number(last.close_price) - Number(previous.close_price)) / Number(previous.close_price) * 100
+      : null
+    return { symbol: item.symbol, source: item.source, points, lastPrice: last?.close_price ?? item.close_price ?? null, changePct }
+  }))
+  tickerItems.value = results.filter(result => result.status === 'fulfilled').map(result => result.value)
+}
 async function loadDashboard() {
   state.value = 'loading'
   marketError.value = ''
   signalError.value = ''
   chartError.value = ''
-  const [profile, market, intelligence] = await Promise.allSettled([
+  const [profile, market, intelligence, coverageResult] = await Promise.allSettled([
     session.loadProfile(),
-    getMarketOverview(0),
+    getMarketOverview(0, 100),
     getMarketSignals({}, 0),
+    getMarketCoverage(),
   ])
   if (profile.status === 'rejected') profileError.value = profile.reason?.message || 'Profil akun tidak dapat dimuat.'
   if (market.status === 'fulfilled') {
     marketRows.value = Array.isArray(market.value) ? market.value : []
     const first = marketRows.value[0]
-    if (first) await loadChart(first)
-    else { chartRows.value = []; chartState.value = 'empty' }
+    await Promise.all([loadTickerCharts(marketRows.value), first ? loadChart(first) : Promise.resolve()])
+    if (!first) { chartRows.value = []; chartState.value = 'empty' }
   } else {
     marketRows.value = []
     marketError.value = market.reason?.message || 'Data pasar historis tidak dapat dimuat.'
@@ -89,6 +110,7 @@ async function loadDashboard() {
     signals.value = []
     signalError.value = intelligence.reason?.message || 'Sinyal Market Intelligence tidak dapat dimuat.'
   }
+  marketCoverage.value = coverageResult.status === 'fulfilled' ? coverageResult.value.data || null : null
   refreshedAt.value = new Date()
   state.value = 'ready'
 }
@@ -110,6 +132,10 @@ onMounted(loadDashboard)
 
     <p v-if="state === 'loading'" class="dash-state">Memuat ringkasan pasar...</p>
     <div v-else class="dash-layout">
+      <section class="dash-ticker-section">
+        <div class="dash-section-head"><div><h2>Pergerakan Multi-Emiten</h2><p>Grafik mini dari histori harga tersimpan · pilih emiten untuk melihat grafik lebih besar</p></div><span class="dash-chip">{{ tickerItems.length }} emiten</span></div>
+        <StockTicker :items="tickerItems" :active-symbol="selectedMarket?.symbol || ''" @select="loadChart" />
+      </section>
       <section class="dash-market-card">
         <div class="dash-section-head">
           <div><h2>Pergerakan harga tersimpan</h2><p>Grafik historis dari sumber data yang dipilih, bukan harga realtime.</p></div>
@@ -133,14 +159,15 @@ onMounted(loadDashboard)
 
       <section class="dash-signal-card">
         <div class="dash-section-head">
-          <div><h2>Sinyal emiten</h2><p>Hasil Market Intelligence yang tersedia saat ini.</p></div>
+          <div><h2>Sinyal emiten</h2><p>Ringkasan seluruh emiten aktif di master; daftar di bawah adalah preview kandidat.</p></div>
           <RouterLink to="/intelligence" class="dash-link">Lihat semua →</RouterLink>
         </div>
+        <p v-if="!marketCoverage" class="dash-disclaimer">Cakupan universe belum tersedia; total sinyal tidak ditampilkan agar tidak disalahartikan sebagai hitungan seluruh emiten.</p>
         <div class="dash-signal-counts">
-          <div><strong class="signal-buy">{{ counts.buy }}</strong><span>BUY</span></div>
-          <div><strong class="signal-hold">{{ counts.hold }}</strong><span>HOLD</span></div>
-          <div><strong class="signal-sell">{{ counts.sell }}</strong><span>SELL</span></div>
-          <div><strong class="signal-none">{{ counts.none }}</strong><span>NO SIGNAL</span></div>
+          <div><strong class="signal-buy">{{ formatNumber(counts.buy) }}</strong><span>BUY</span></div>
+          <div><strong class="signal-hold">{{ formatNumber(counts.hold) }}</strong><span>HOLD</span></div>
+          <div><strong class="signal-sell">{{ formatNumber(counts.sell) }}</strong><span>SELL</span></div>
+          <div><strong class="signal-none">{{ formatNumber(counts.none) }}</strong><span>NO SIGNAL</span></div>
         </div>
         <p v-if="signalError" class="dash-error" role="alert">{{ signalError }}</p>
         <div v-else-if="!rankedSignals.length" class="dash-empty">
@@ -156,11 +183,11 @@ onMounted(loadDashboard)
             <div class="dash-reason">
               <p v-for="reason in item.rationale || []" :key="reason">{{ reason }}</p>
               <p v-for="risk in item.risk_notes || []" :key="risk" class="risk-note">Risiko: {{ risk }}</p>
-              <small>Data {{ formatDate(item.market_date) }} · {{ item.source }} · Confidence {{ item.confidence == null ? 'belum tersedia' : formatNumber(item.confidence) + '%' }}</small>
+              <small>Data {{ formatDate(item.market_date) }} · {{ item.source }} · Probabilitas {{ item.confidence == null ? 'belum dikalibrasi' : formatNumber(item.confidence) + '%' }}</small>
             </div>
           </details>
         </div>
-        <p class="dash-disclaimer">Sinyal yang tersedia saat ini berasal dari heuristik teknikal, bukan prediksi ML terlatih.</p>
+        <p class="dash-disclaimer">Skor menggabungkan heuristik teknikal/fundamental dengan sentimen judul berita berbobot 10% bila tersedia. Ini bukan prediksi ML terlatih atau probabilitas keberhasilan.</p>
       </section>
 
       <div class="dash-support-grid">
@@ -181,7 +208,8 @@ onMounted(loadDashboard)
 .dash-refresh{background:var(--blue);color:var(--button-text);border:1px solid var(--blue);border-radius:8px;padding:8px 13px;font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap}
 .dash-refresh:disabled{opacity:.55;cursor:wait}
 .dash-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:14px;align-items:start}
-.dash-market-card,.dash-signal-card,.dash-support-grid>:deep(.favorite-panel),.dash-support-grid>:deep(.panel){min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;max-width:none}
+.dash-ticker-section,.dash-market-card,.dash-signal-card,.dash-support-grid>:deep(.favorite-panel),.dash-support-grid>:deep(.panel){min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;max-width:none}
+.dash-ticker-section{grid-column:1/-1;min-width:0;background:transparent}
 .dash-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
 .dash-section-head h2{font-size:.98rem;margin:0 0 4px;letter-spacing:-.02em}
 .dash-chip{background:var(--accent-soft);color:var(--blue);padding:4px 8px;border-radius:7px;font-size:.7rem;font-weight:700;white-space:nowrap}

@@ -70,3 +70,25 @@ Pemenuhan API saja tidak membuat aplikasi otomatis siap produksi. Daftar berikut
 | Operasional dan tata kelola | Tetapkan pemilik layanan, prosedur insiden, rotasi secret, retensi data, dokumentasi provider, batas penggunaan dan evaluasi biaya. Perbarui README dan development log setiap perubahan, serta catat verifikasi yang benar-benar dijalankan. |
 
 Urutan yang disarankan: sepakati cakupan fase dan data yang sah; selesaikan keamanan dan isolasi; verifikasi alur portofolio/paper serta kualitas data; lanjutkan pengujian menyeluruh dan kesiapan operasional; kemudian kembangkan modul riset/AI sesuai hasil validasi. Status pada log adalah catatan saat ditulis, jadi kondisi saat ini harus diperiksa sebelum pekerjaan atau migrasi dijalankan.
+
+## 2026-11-26 — pembaruan Market Intelligence (branch review)
+
+- Branch-only work: `feat/market-data-coverage-ui`; belum di-merge.
+- Halaman Market Intelligence menampilkan cakupan master emiten, jumlah emiten dengan histori harga, harga segar/usang, emiten yang sudah diproses, sinyal valid, NO SIGNAL, serta cakupan per sumber dan tanggal impor terakhir.
+- Dashboard memakai endpoint coverage untuk menghitung BUY/HOLD/SELL/NO SIGNAL pada seluruh universe aktif, bukan sekadar jumlah dari preview maksimum 200 baris.
+- Kolom confidence ditampilkan sebagai belum dikalibrasi bila backend mengembalikan null. Skor teknikal tidak dipresentasikan sebagai probabilitas.
+- Backend endpoint baru yang digunakan: `GET /api/v1/market-intelligence/coverage?signal_date=YYYY-MM-DD`; memerlukan sesi dan permission `market.view`.
+- Coverage bersifat faktual terhadap isi tabel master emiten yang diimpor. Jika CSV universe belum diverifikasi, angka tersebut tidak membuktikan cakupan seluruh IDX.
+- Build, lint, test, browser visual review, migrasi dan query database belum dijalankan. Integrasi UI masih menunggu review lintas-repo dan validasi lokal.
+
+## 2026-11-26 — hasil audit IDX dan kuota provider
+
+- IDX Daftar Saham: `https://www.idx.co.id/id/data-pasar/data-saham/daftar-saham`. Snapshot halaman yang ditinjau menampilkan 944 entri dengan kode, nama perusahaan, dan papan pencatatan. Ini bukan CSV yang sudah diimpor; jumlah dapat berubah.
+- Api.co.id Daily: provider menyatakan endpoint riwayat harian tersedia pada Free tier 500 hit/bulan dan batas 30 request/menit. Satu full pass untuk 944 emiten memerlukan sedikitnya 944 hit sebelum pagination/retry; kuota Free tidak mencukupi untuk full-universe harian.
+- Yahoo Finance/yfinance: tetap hanya untuk riset/penggunaan personal opt-in, bukan feed multi-user default. Tidak ada izin redistribusi yang diasumsikan.
+- Importer backend pada branch `feat/market-data-coverage-trust` mendukung kolom kode, nama emiten, dan papan pencatatan. Ia tidak mengambil harga secara default; Yahoo memerlukan flag eksplisit.
+- Tidak ada provider harga otomatis dengan hak multi-user dan cakupan seluruh IDX yang sudah diverifikasi. Dashboard/Market Intelligence menampilkan coverage dari master CSV dan data tersimpan agar kekosongan tidak disamarkan.
+
+## Status sinkronisasi provider
+
+Backend pada branch `feat/market-data-coverage-trust` mencatat status provider harga melalui tabel `provider_sync` dan mengembalikan daftar provider dari endpoint status sistem. Komponen Status Data menampilkan status, waktu percobaan terakhir, dan waktu sukses terakhir untuk provider yang tercatat. Ini adalah status proses ingestion, bukan jaminan bahwa semua emiten atau seluruh rentang histori sudah tercakup.

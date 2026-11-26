@@ -47,3 +47,32 @@ Tanggal: 25 November 2026. Menanggapi `REKAP_BELUM_DIKERJAKAN.md` dari folder Do
 - Siapa pemilik staging, backup dan operasional, serta kapan target penggunaan publik? Tanpa jawaban ini kesiapan operasional tidak bisa dinyatakan selesai.
 
 Tidak ada migrasi, tes, koneksi provider atau perubahan aplikasi yang dilakukan saat menyusun keputusan ini. Dokumen ini disimpan di frontend karena direktori backend berada di luar area tulis sesi; development log backend belum diperbarui.
+
+## Pembaruan hasil audit sumber data — 26 November 2026
+
+- Halaman resmi IDX **Daftar Saham**: `https://www.idx.co.id/id/data-pasar/data-saham/daftar-saham`. Saat ditinjau, halaman menampilkan 944 entri dengan kode, nama perusahaan, dan papan pencatatan. Jumlah ini dinamis; CSV resmi belum diunduh atau diimpor ke database.
+- Importer backend pada branch `feat/market-data-coverage-trust` sudah disiapkan untuk membaca kode, nama emiten, tanggal pencatatan, jumlah saham tercatat, papan pencatatan, serta menyimpan URL sumber. Migration 027 menambahkan kolom tanggal dan jumlah saham; belum dijalankan. Ini belum membuktikan isi CSV lengkap atau data harga tersedia.
+- Api.co.id menyebut endpoint Daily tersedia pada Free tier 500 hit/bulan. Satu permintaan per 944 emiten saja sudah melebihi kuota untuk satu full-universe pass. Perlu sumber/kuota lain atau pengambilan bertahap; jangan menyatakan cakupan harian penuh.
+- Yahoo Finance/yfinance tetap dibatasi ke opt-in riset/penggunaan personal; jangan jadikan feed multi-user atau redistribusi tanpa hak yang sesuai.
+- Backend branch menambahkan coverage API dan deduplikasi satu sinyal per emiten. Frontend branch menambahkan panel coverage dan hitungan global dashboard.
+- Belum ada sumber harga otomatis yang hak penggunaan multi-user dan cakupan seluruh emiten IDX-nya sudah diverifikasi. Sampai itu tersedia, simbol tanpa data harus tetap NO SIGNAL.
+- Perubahan berada di branch terpisah dan belum dibuat PR/di-merge. Tidak ada migrasi, build, test, browser test, data sync, provider request, atau training yang dijalankan.
+
+### Keputusan yang tetap tertunda
+
+1. Sediakan/download CSV terbaru dari IDX dan verifikasi row count, duplikasi, nama, papan, serta tanggal sumber sebelum import.
+2. Tentukan apakah data harga akan memakai sumber berlisensi, kuota API gratis terbatas untuk subset, atau impor manual. Jangan aktifkan paket berbayar tanpa persetujuan eksplisit.
+3. Konfigurasikan dan operasikan scheduler hanya setelah sumber harga dan feed berita yang sah tersedia.
+4. Produksi ML tetap ditahan sampai data point-in-time, walk-forward validation, biaya transaksi, kalibrasi, dan backtest dapat dilakukan.
+
+- News page now displays deterministic headline sentiment labels/scores and issuer/approved sector tags, with compact filters for sentiment and ticker. The UI explicitly explains that sentiment is a title-keyword heuristic, not ML or fact verification. Backend enrichment uses the issuer master and approved effective IDX-IC classifications; unmatched headlines stay visible without tags.
+
+- News page now shows separate GDELT/RSS provider sync indicators from API metadata, in addition to the legacy GDELT summary KPI. Provider status reflects collection attempts, not article freshness or source completeness.
+
+- Market Intelligence and Dashboard disclosures now explain that the heuristic score combines technical/fundamental components with 10% headline sentiment when recent relevant news exists; missing news is not imputed. Registry UI displays balanced accuracy, F1, and whether walk-forward accuracy beats the majority baseline. None of these metrics imply calibrated predictions or production readiness.
+
+- Market Intelligence signal details now offer an ATR(14) trading-plan calculator. Users enter a planned entry and optionally a peak price; the UI displays stop loss, trailing-stop activation/current level, three take-profit targets, ATR/risk percentage, and overlays all levels on the stored historical price chart. It does not execute orders or auto-fill an entry recommendation. The calculation is a heuristic and its limitations are disclosed.
+
+
+- Market Intelligence now includes a market-breadth panel with advancers/decliners, average issuer change, share above SMA20/SMA50, price coverage, and IDX-IC sector strength. The backend chooses one available stored price source (preferring Api.co.id, then Yahoo Finance) and refuses to label the regime when price coverage or the SMA20 sample is insufficient. This is issuer breadth, not an IHSG forecast.
+- Historical Market Intelligence inputs now share the fixed 20:45 WIB publication cutoff. Price, news fetch time, headline observation time, and approved sector classification must all be available by that cutoff to reduce look-ahead leakage.
