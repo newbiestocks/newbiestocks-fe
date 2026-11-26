@@ -68,3 +68,5 @@ Tidak ada migrasi, tes, koneksi provider atau perubahan aplikasi yang dilakukan 
 - News page now displays deterministic headline sentiment labels/scores and issuer/approved sector tags, with compact filters for sentiment and ticker. The UI explicitly explains that sentiment is a title-keyword heuristic, not ML or fact verification. Backend enrichment uses the issuer master and approved effective IDX-IC classifications; unmatched headlines stay visible without tags.
 
 - News page now shows separate GDELT/RSS provider sync indicators from API metadata, in addition to the legacy GDELT summary KPI. Provider status reflects collection attempts, not article freshness or source completeness.
+
+- Market Intelligence and Dashboard disclosures now explain that the heuristic score combines technical/fundamental components with 10% headline sentiment when recent relevant news exists; missing news is not imputed. Registry UI displays balanced accuracy, F1, and whether walk-forward accuracy beats the majority baseline. None of these metrics imply calibrated predictions or production readiness.
