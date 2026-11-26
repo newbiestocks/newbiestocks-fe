@@ -73,3 +73,10 @@ const active = computed(() => (hover.value === null || !props.points[hover.value
     <div v-if="points.length" class="equity-chart-labels"><span>{{ points[0].date }}</span><span>{{ points[points.length - 1].date }} - {{ prefix }}{{ points[points.length - 1][valueKey] }}</span></div>
   </div>
 </template>
+
+<style scoped>
+.chart-reference{stroke-width:1.3;stroke-dasharray:5 4}
+.chart-reference-entry{stroke:#2563eb}.chart-reference-stop{stroke:#dc2626}
+.chart-reference-trailing{stroke:#d97706}.chart-reference-target{stroke:#16a34a}
+.chart-reference-label{font-size:9px;fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+</style>
