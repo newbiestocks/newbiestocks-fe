@@ -17,4 +17,11 @@ async function submit() {
 }
 </script>
 <template>
-  <section><p class="eyebrow">PENGATURAN</p><h1>Keamanan akun</h1><p class="intro">Ubah sandi akun yang sedang digunakan.</p><section class="panel"><h2>Ganti sandi</h2><p>Sandi baru minimal 8 karakter. Sesi pada perangkat lain akan dikeluarkan.</p><form autocomplete="off" @submit.prevent="submit"><fieldset class="form-grid account-form" :disabled="busy"><label>Sandi saat ini<input v-model="currentPassword" type="password" autocomplete="off" required></label><label>Sandi baru<input v-model="newPassword" type="password" autocomplete="off" minlength="8" maxlength="1024" required></label><label>Ulangi sandi baru<input v-model="repeatPassword" type="password" autocomplete="off" minlength="8" maxlength="1024" required></label><button class="action">{{ busy ? 'Memproses...' : 'Ganti sandi' }}</button></fieldset></form><p v-if="error" role="alert" class="auth-error">{{ error }}</p></section><SessionList /><NotificationPreferences /></section></template>
+  <section>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">PENGATURAN</p>
+        <h1>Keamanan akun</h1>
+        <p class="intro">Ubah sandi akun yang sedang digunakan.</p>
+      </div>
+    </header><section class="panel"><h2>Ganti sandi</h2><p>Sandi baru minimal 8 karakter. Sesi pada perangkat lain akan dikeluarkan.</p><form autocomplete="off" @submit.prevent="submit"><fieldset class="form-grid account-form" :disabled="busy"><label>Sandi saat ini<input v-model="currentPassword" type="password" autocomplete="off" required></label><label>Sandi baru<input v-model="newPassword" type="password" autocomplete="off" minlength="8" maxlength="1024" required></label><label>Ulangi sandi baru<input v-model="repeatPassword" type="password" autocomplete="off" minlength="8" maxlength="1024" required></label><button class="action">{{ busy ? 'Memproses...' : 'Ganti sandi' }}</button></fieldset></form><p v-if="error" role="alert" class="auth-error">{{ error }}</p></section><SessionList /><NotificationPreferences /></section></template>
