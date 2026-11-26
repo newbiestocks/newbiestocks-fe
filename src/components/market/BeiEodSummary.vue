@@ -43,7 +43,7 @@ onMounted(load)
     <p v-else-if="state === 'empty'" class="bei-eod-muted">Belum ada file ringkasan BEI yang diimpor.</p>
     <div v-else class="bei-eod-table-wrap">
       <table>
-        <thead><tr><th>Emiten</th><th>Tanggal</th><th>Penutupan</th><th>Tertinggi</th><th>Terendah</th><th>Volume</th><th>Frekuensi</th></tr></thead>
+        <thead><tr><th>Emiten</th><th>Tanggal</th><th>Penutupan</th><th>Tertinggi</th><th>Terendah</th><th>Volume</th><th>Frekuensi</th><th>Diimpor</th></tr></thead>
         <tbody>
           <tr v-for="row in rows" :key="row.symbol + ':' + row.market_date">
             <td><strong>{{ row.symbol }}</strong></td>
@@ -52,7 +52,7 @@ onMounted(load)
             <td>{{ money(row.high_price) }}</td>
             <td>{{ money(row.low_price) }}</td>
             <td>{{ number(row.volume) }}</td>
-            <td>{{ number(row.frequency) }}</td>
+            <td>{{ number(row.frequency) }}</td>\n            <td>{{ timestamp(row.fetched_at) }}</td>
           </tr>
         </tbody>
       </table>
