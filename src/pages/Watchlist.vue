@@ -1,7 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { favorites } from '../services/favorites'
-import { getStockHistory } from '../services/market'
 const rows=ref([]), symbol=ref(''), state=ref('loading'), error=ref(''), busy=ref(false), offset=ref(0)
 async function load(){state.value='loading';error.value='';try{rows.value=await favorites.list(offset.value);state.value='ready'}catch(e){error.value=e.message;state.value=e.status===403?'denied':'error'}}
 async function add(){busy.value=true;error.value='';try{await favorites.add(symbol.value.trim().toUpperCase());symbol.value='';offset.value=0;await load()}catch(e){error.value=e.message}finally{busy.value=false}}
