@@ -51,7 +51,7 @@ Tidak ada migrasi, tes, koneksi provider atau perubahan aplikasi yang dilakukan 
 ## Pembaruan hasil audit sumber data — 26 November 2026
 
 - Halaman resmi IDX **Daftar Saham**: `https://www.idx.co.id/id/data-pasar/data-saham/daftar-saham`. Saat ditinjau, halaman menampilkan 944 entri dengan kode, nama perusahaan, dan papan pencatatan. Jumlah ini dinamis; CSV resmi belum diunduh atau diimpor ke database.
-- Importer backend pada branch `feat/market-data-coverage-trust` sudah disiapkan untuk membaca kode, nama emiten, papan pencatatan, serta menyimpan URL sumber. Ini belum membuktikan isi CSV lengkap atau data harga tersedia.
+- Importer backend pada branch `feat/market-data-coverage-trust` sudah disiapkan untuk membaca kode, nama emiten, tanggal pencatatan, jumlah saham tercatat, papan pencatatan, serta menyimpan URL sumber. Migration 027 menambahkan kolom tanggal dan jumlah saham; belum dijalankan. Ini belum membuktikan isi CSV lengkap atau data harga tersedia.
 - Api.co.id menyebut endpoint Daily tersedia pada Free tier 500 hit/bulan. Satu permintaan per 944 emiten saja sudah melebihi kuota untuk satu full-universe pass. Perlu sumber/kuota lain atau pengambilan bertahap; jangan menyatakan cakupan harian penuh.
 - Yahoo Finance/yfinance tetap dibatasi ke opt-in riset/penggunaan personal; jangan jadikan feed multi-user atau redistribusi tanpa hak yang sesuai.
 - Backend branch menambahkan coverage API dan deduplikasi satu sinyal per emiten. Frontend branch menambahkan panel coverage dan hitungan global dashboard.
