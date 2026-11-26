@@ -40,7 +40,7 @@ onMounted(load)
         <h2 id="bei-eod-heading">Ringkasan Saham BEI</h2>
         <p>Ringkasan perdagangan harian dari file BEI yang telah diimpor. Bukan feed realtime atau tick intraday.</p>
       </div>
-      <span class="bei-eod-source">BEI EOD</span>
+      <div class="bei-eod-actions"><span class="bei-eod-source">BEI EOD</span><button type="button" class="bei-eod-refresh" :disabled="state === 'loading'" @click="load">{{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}</button></div>
     </header>
     <p v-if="state === 'loading'" class="bei-eod-muted">Memuat ringkasan BEI...</p>
     <p v-else-if="state === 'denied'" class="bei-eod-error" role="alert">Anda tidak memiliki izin melihat data pasar.</p>
@@ -73,7 +73,7 @@ onMounted(load)
 .bei-eod-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
 .bei-eod-head h2{font-size:.98rem;margin:0 0 4px}
 .bei-eod-head p,.bei-eod-muted{font-size:.76rem;line-height:1.45;color:var(--muted);margin:0}
-.bei-eod-source{font-size:.68rem;font-weight:750;color:var(--blue);background:var(--accent-soft);padding:4px 8px;border-radius:7px;white-space:nowrap}
+.bei-eod-actions{display:flex;align-items:center;gap:8px;flex:none}.bei-eod-refresh{font-size:.68rem;color:var(--blue);border:1px solid var(--line);border-radius:7px;padding:4px 8px;text-decoration:none}.bei-eod-refresh:disabled{opacity:.55;cursor:wait}.bei-eod-source{font-size:.68rem;font-weight:750;color:var(--blue);background:var(--accent-soft);padding:4px 8px;border-radius:7px;white-space:nowrap}
 .bei-eod-table-wrap{overflow-x:auto;max-width:100%}
 .bei-eod-table-wrap table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.74rem}
 .bei-eod-table-wrap th,.bei-eod-table-wrap td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
