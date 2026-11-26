@@ -22,7 +22,7 @@ const issuers = computed(() => [...new Set(rows.value.flatMap(item => (item.issu
 const filteredRows = computed(() => {
   const query = keyword.value.trim().toLocaleLowerCase('id-ID')
   return rows.value.filter(item => {
-    const searchable = [item.title, item.publisher, item.language, item.source_country].filter(Boolean).join(' ').toLocaleLowerCase('id-ID')
+    const searchable = [item.title, item.publisher, item.language, item.source_country, item.provider, ...(item.issuer_tags || []).map(tag => tag.symbol)].filter(Boolean).join(' ').toLocaleLowerCase('id-ID')
     return (!query || searchable.includes(query))
       && (!publisherFilter.value || item.publisher === publisherFilter.value)
       && (!languageFilter.value || item.language === languageFilter.value)
@@ -96,7 +96,7 @@ onMounted(() => load(0))
 
     <div class="news-source-note">
       <span class="news-source-dot" aria-hidden="true"></span>
-      <span>Data berita dari <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">The GDELT Project</a>. Waktu terindeks adalah waktu artikel teramati oleh GDELT, bukan waktu publikasi.</span>
+      <span>Data berita berasal dari GDELT dan feed RSS/Atom publik yang dikonfigurasi. Waktu terindeks mengikuti timestamp sumber dan dapat berbeda dari waktu publikasi.</span>
     </div>
 
     <section v-if="state === 'loading' && !rows.length" class="panel news-state" aria-live="polite">
@@ -177,6 +177,7 @@ onMounted(() => load(0))
             <div class="news-item-body">
               <div class="news-item-meta">
                 <span class="news-publisher">{{ item.publisher || 'Publisher tidak diketahui' }}</span>
+                <span v-if="item.provider" class="news-chip">{{ item.provider }}</span>
                 <span v-if="item.language" class="news-chip">{{ item.language }}</span>
                 <span v-if="item.source_country" class="news-chip">{{ item.source_country }}</span>
                 <span v-if="item.sentiment" class="news-chip" :class="`news-sentiment-${item.sentiment}`">{{ { positive: 'Positif', neutral: 'Netral', negative: 'Negatif', mixed: 'Campuran' }[item.sentiment] || item.sentiment }} · {{ Number(item.sentiment_score || 0).toFixed(2) }}</span>
