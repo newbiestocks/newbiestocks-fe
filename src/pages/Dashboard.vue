@@ -156,7 +156,7 @@ onMounted(loadDashboard)
             <div class="dash-reason">
               <p v-for="reason in item.rationale || []" :key="reason">{{ reason }}</p>
               <p v-for="risk in item.risk_notes || []" :key="risk" class="risk-note">Risiko: {{ risk }}</p>
-              <small>Data {{ formatDate(item.market_date) }} · {{ item.source }} · Confidence {{ item.confidence == null ? 'belum tersedia' : formatNumber(item.confidence) + '%' }}</small>
+              <small>Data {{ formatDate(item.market_date) }} · {{ item.source }} · Probabilitas {{ item.confidence == null ? 'belum dikalibrasi' : formatNumber(item.confidence) + '%' }}</small>
             </div>
           </details>
         </div>
