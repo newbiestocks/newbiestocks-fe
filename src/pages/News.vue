@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { getNews } from '../services/news'
 
 const rows = ref([])
@@ -140,13 +141,13 @@ onMounted(() => load(0))
             <input v-model="keyword" type="search" placeholder="Contoh: bank, rupiah, BBCA..." autocomplete="off">
           </label>
           <label>Publisher
-            <select v-model="publisherFilter"><option value="">Semua publisher</option><option v-for="item in publishers" :key="item" :value="item">{{ item }}</option></select>
+            <BaseSelect v-model="publisherFilter" :options="[{ value: '', label: 'Semua publisher' }, ...publishers.map(item => ({ value: item, label: item }))]" />
           </label>
           <label>Bahasa
-            <select v-model="languageFilter"><option value="">Semua bahasa</option><option v-for="item in languages" :key="item" :value="item">{{ item }}</option></select>
+            <BaseSelect v-model="languageFilter" :options="[{ value: '', label: 'Semua bahasa' }, ...languages.map(item => ({ value: item, label: item }))]" />
           </label>
           <label>Negara sumber
-            <select v-model="countryFilter"><option value="">Semua negara</option><option v-for="item in countries" :key="item" :value="item">{{ item }}</option></select>
+            <BaseSelect v-model="countryFilter" :options="[{ value: '', label: 'Semua negara' }, ...countries.map(item => ({ value: item, label: item }))]" />
           </label>
           <button class="news-reset" :disabled="!keyword && !publisherFilter && !languageFilter && !countryFilter" @click="resetFilters">Reset</button>
         </div>

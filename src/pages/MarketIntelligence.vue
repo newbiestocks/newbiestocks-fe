@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { getMarketSignals } from '../services/intelligence'
 
 const rows = ref([])
@@ -112,7 +113,7 @@ onMounted(() => load(0))
         </div>
         <div class="intelligence-filters">
           <label>Tanggal sinyal<input v-model="selectedDate" type="date" @change="load(0)"></label>
-          <label>Jenis sinyal<select v-model="selectedSignal" @change="load(0)"><option value="">Semua sinyal</option><option value="BUY">BUY</option><option value="HOLD">HOLD</option><option value="SELL">SELL</option><option value="NO SIGNAL">NO SIGNAL</option></select></label>
+          <label>Jenis sinyal<BaseSelect v-model="selectedSignal" @change="load(0)" :options="[{ value: '', label: 'Semua sinyal' }, { value: 'BUY', label: 'BUY' }, { value: 'HOLD', label: 'HOLD' }, { value: 'SELL', label: 'SELL' }, { value: 'NO SIGNAL', label: 'NO SIGNAL' }]" /></label>
           <button class="intelligence-clear" type="button" :disabled="!selectedDate && !selectedSignal" @click="clearFilters">Reset filter</button>
         </div>
 

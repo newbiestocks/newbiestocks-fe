@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { compareMarketSources, getMarketSources } from '../services/market'
 import { useSessionStore } from '../stores/session'
 
@@ -83,16 +84,10 @@ function time(value) {
             <input v-model="form.symbol" maxlength="16" pattern="[A-Za-z0-9.^-]{1,16}" placeholder="BBCA" required>
           </label>
           <label>Sumber A
-            <select v-model="form.source_a" required>
-              <option value="" disabled>Pilih sumber pertama</option>
-              <option v-for="item in sources" :key="item.id" :value="item.id">{{ item.label }} · {{ item.records }} observasi</option>
-            </select>
+            <BaseSelect v-model="form.source_a" :required="true" :options="[{ value: '', label: 'Pilih sumber pertama', disabled: true }, ...sources.map(item => ({ value: item.id, label: `${item.label} · ${item.records} observasi` }))]" />
           </label>
           <label>Sumber B
-            <select v-model="form.source_b" required>
-              <option value="" disabled>Pilih sumber kedua</option>
-              <option v-for="item in sources" :key="item.id" :value="item.id" :disabled="item.id === form.source_a">{{ item.label }} · {{ item.records }} observasi</option>
-            </select>
+            <BaseSelect v-model="form.source_b" :required="true" :options="[{ value: '', label: 'Pilih sumber kedua', disabled: true }, ...sources.map(item => ({ value: item.id, label: `${item.label} · ${item.records} observasi`, disabled: item.id === form.source_a }))]" />
           </label>
           <label>Dari tanggal
             <input v-model="form.start" type="date">
