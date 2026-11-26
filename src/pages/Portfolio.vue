@@ -104,7 +104,13 @@ onMounted(loadAccounts)
 </script>
 <template>
   <section class="portfolio-page">
-    <p class="eyebrow">PENCATATAN PRIBADI</p><h1>Portofolio</h1><p class="intro">Catat transaksi secara manual. Fitur ini tidak mengirim order ke broker.</p>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">PENCATATAN PRIBADI</p>
+        <h1>Portofolio</h1>
+        <p class="intro">Catat transaksi secara manual. Fitur ini tidak mengirim order ke broker.</p>
+      </div>
+    </header>
     <p v-if="state === 'loading'">Memuat portofolio...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin portofolio.</p>
     <div v-else-if="state === 'error'" role="alert">{{ error }} <button @click="loadAccounts">Coba lagi</button></div>
     <template v-else>
