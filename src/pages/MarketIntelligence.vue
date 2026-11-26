@@ -33,6 +33,12 @@ function formatNumber(value) {
   if (value === null || value === undefined) return '—'
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value))
 }
+function formatDateTime(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(date)
+}
 function signalLabel(value) {
   return value === 'NO SIGNAL' ? 'No Signal' : value
 }
@@ -93,11 +99,11 @@ onMounted(() => load(0))
 
     <div class="intelligence-config">
       <span class="config-dot"></span>
-      <span>Universe <strong>ALL BEI</strong></span>
+      <span>Target universe <strong>ALL BEI</strong></span>
       <span class="config-separator"></span>
       <span>Strategi <strong>Balanced</strong></span>
       <span class="config-separator"></span>
-      <span>Publikasi <strong>Night · WIB</strong></span>
+      <span>Target publikasi <strong>Night · WIB</strong></span>
       <span class="config-note">Sinyal bukan perintah transaksi.</span>
     </div>
 
@@ -126,7 +132,7 @@ onMounted(() => load(0))
               <thead><tr><th>Sumber</th><th>Emiten dengan harga</th><th>Tanggal pasar terbaru</th><th>Impor terakhir</th></tr></thead>
               <tbody><tr v-for="source in coverage.sources" :key="source.source">
                 <td>{{ source.source }}</td><td>{{ formatNumber(source.covered_symbols) }}</td>
-                <td>{{ formatDate(source.latest_market_date) }}</td><td>{{ formatDate(source.latest_fetched_at) }}</td>
+                <td>{{ formatDate(source.latest_market_date) }}</td><td>{{ formatDateTime(source.latest_fetched_at) }}</td>
               </tr></tbody>
             </table>
           </div>
