@@ -22,4 +22,8 @@ Dokumen ini mencatat modul yang ditambahkan pada frontend dan batas integrasi ba
 
 ## Validasi
 
-Build, lint, test, dan pemeriksaan browser belum dijalankan. Aturan repository mensyaratkan persetujuan eksplisit pengguna sebelum menjalankan test. Semua modul harus divalidasi pada akun dengan permission sesuai dan pada tema terang/gelap serta viewport mobile/desktop sebelum merge.
+Validasi terakhir yang terkonfirmasi sebelum perubahan guard BEI: GitHub Actions `Frontend CI` run #30 pada commit `d261fe2d722b178cc0ae01826aa59cdce466d962` berhasil menjalankan `npm ci` dan `npm run build`. Perubahan setelah commit tersebut wajib menunggu CI baru.
+
+Frontend belum memiliki script lint, test runner, atau automated component test pada `package.json`. Pemeriksaan browser manual lintas route, akun dengan permission sesuai, tema terang/gelap, dan viewport mobile/tablet/desktop belum dikonfirmasi. PR tetap draft sampai pemeriksaan tersebut selesai.
+
+Guard Dashboard BEI EOD menolak baris yang mengandung artefak marker merge-conflict pada nilai kolom dan menampilkan peringatan; ini perlindungan tampilan, bukan pengganti perbaikan file impor sumber.
