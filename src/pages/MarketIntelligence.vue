@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { getMarketSignals } from '../services/intelligence'
 
 const rows = ref([])
@@ -56,7 +57,6 @@ function clearFilters() {
   load(0)
 }
 onMounted(() => load(0))
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 
 <template>
