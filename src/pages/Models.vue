@@ -10,6 +10,7 @@ async function load() {
   catch (err) { error.value = err.message; state.value = err.status === 403 ? 'denied' : 'error' }
 }
 function time(value) { return new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(value)) + ' WIB' }
+function blockerLabel(key) { return ({ minimum_walk_forward_folds: 'Jumlah fold walk-forward belum cukup', beats_majority_baseline: 'Belum terbukti mengungguli baseline mayoritas', probability_calibrated: 'Probabilitas belum dikalibrasi', transaction_costs_and_slippage_evaluated: 'Biaya transaksi dan slippage belum dievaluasi', cross_symbol_validation: 'Validasi lintas emiten belum dilakukan', market_regime_validation: 'Validasi lintas kondisi pasar belum dilakukan', production_monitoring_established: 'Monitoring produksi belum tersedia' })[key] || key }
 async function preview(id) {
   previewing.value = id
   previewErrors.value = { ...previewErrors.value, [id]: '' }
@@ -34,7 +35,14 @@ onMounted(load)
                   </tr></tbody>
                 </table>
               </div>
-            </section><p>{{ model.evaluation.limitations }}</p>
+            </section>
+            <section v-if="model.evaluation.deployment_gate" class="model-evaluation deployment-gate" aria-label="Kelayakan produksi model">
+              <h3>Gerbang kesiapan produksi</h3>
+              <strong class="deployment-blocked">TERKUNCI · RESEARCH ONLY</strong>
+              <p>Model ini belum boleh digunakan untuk menerbitkan sinyal atau rekomendasi.</p>
+              <ul><li v-for="reason in model.evaluation.deployment_gate.blocking_reasons" :key="reason">{{ blockerLabel(reason) }}</li></ul>
+            </section>
+            <p>{{ model.evaluation.limitations }}</p>
             <button class="action" :disabled="previewing !== null" @click="preview(model.id)">{{ previewing === model.id ? 'Menghitung...' : 'Preview riset (belum dikalibrasi)' }}</button>
             <p v-if="previewErrors[model.id]" role="alert" class="auth-error">{{ previewErrors[model.id] }}</p>
             <section v-if="previews[model.id]" class="model-evaluation">
