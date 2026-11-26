@@ -5,11 +5,12 @@ import FavoriteList from '../components/favorites/FavoriteList.vue'
 import DataStatus from '../components/market/DataStatus.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getMarketOverview, getStockHistory } from '../services/market'
-import { getMarketSignals } from '../services/intelligence'
+import { getMarketCoverage, getMarketSignals } from '../services/intelligence'
 
 const session = useSessionStore()
 const marketRows = ref([])
 const signals = ref([])
+const marketCoverage = ref(null)
 const chartRows = ref([])
 const selectedMarket = ref(null)
 const state = ref('loading')
@@ -21,10 +22,10 @@ const chartError = ref('')
 const refreshedAt = ref(null)
 
 const counts = computed(() => ({
-  buy: signals.value.filter(row => row.signal === 'BUY').length,
-  hold: signals.value.filter(row => row.signal === 'HOLD').length,
-  sell: signals.value.filter(row => row.signal === 'SELL').length,
-  none: signals.value.filter(row => row.signal === 'NO SIGNAL').length,
+  buy: marketCoverage.value?.buy_signal_symbols ?? signals.value.filter(row => row.signal === 'BUY').length,
+  hold: marketCoverage.value?.hold_signal_symbols ?? signals.value.filter(row => row.signal === 'HOLD').length,
+  sell: marketCoverage.value?.sell_signal_symbols ?? signals.value.filter(row => row.signal === 'SELL').length,
+  none: marketCoverage.value?.no_signal_symbols ?? signals.value.filter(row => row.signal === 'NO SIGNAL').length,
 }))
 const rankedSignals = computed(() => [...signals.value]
   .sort((a, b) => Number(b.score ?? -1) - Number(a.score ?? -1))
@@ -66,10 +67,11 @@ async function loadDashboard() {
   marketError.value = ''
   signalError.value = ''
   chartError.value = ''
-  const [profile, market, intelligence] = await Promise.allSettled([
+  const [profile, market, intelligence, coverageResult] = await Promise.allSettled([
     session.loadProfile(),
     getMarketOverview(0),
     getMarketSignals({}, 0),
+    getMarketCoverage(),
   ])
   if (profile.status === 'rejected') profileError.value = profile.reason?.message || 'Profil akun tidak dapat dimuat.'
   if (market.status === 'fulfilled') {
@@ -89,6 +91,7 @@ async function loadDashboard() {
     signals.value = []
     signalError.value = intelligence.reason?.message || 'Sinyal Market Intelligence tidak dapat dimuat.'
   }
+  marketCoverage.value = coverageResult.status === 'fulfilled' ? coverageResult.value.data || null : null
   refreshedAt.value = new Date()
   state.value = 'ready'
 }
