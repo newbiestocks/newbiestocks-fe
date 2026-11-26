@@ -68,6 +68,7 @@ async function save() {
       retry_delay_seconds: Number(form.retry_delay_seconds),
       symbol_timeout_seconds: Number(form.symbol_timeout_seconds),
       pause_seconds: Number(form.pause_seconds),
+      health_check_enabled: form.health_check_enabled,
       health_max_age_minutes: Number(form.health_max_age_minutes),
     }
     const data = await admin.updateMarketSyncConfig(payload)
