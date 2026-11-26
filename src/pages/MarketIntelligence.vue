@@ -114,6 +114,7 @@ onMounted(() => load(0))
           <article><span>Data harga tersimpan</span><strong>{{ formatNumber(coverage.price_covered_symbols) }}</strong><small>{{ formatNumber(coverage.price_missing_symbols) }} belum memiliki histori</small></article>
           <article><span>Harga segar</span><strong>{{ formatNumber(coverage.fresh_price_symbols) }}</strong><small>Data maksimum berumur 5 hari</small></article>
           <article><span>Harga usang</span><strong>{{ formatNumber(coverage.stale_price_symbols) }}</strong><small>Melewati batas kesegaran 5 hari</small></article>
+          <article><span>Tanggal anomali</span><strong>{{ formatNumber(coverage.future_price_symbols) }}</strong><small>Tanggal pasar berada di masa depan</small></article>
           <article><span>Sudah diproses</span><strong>{{ formatNumber(coverage.signal_covered_symbols) }}</strong><small>{{ formatNumber(coverage.signal_missing_symbols) }} belum memiliki hasil sinyal</small></article>
           <article><span>Sinyal teknikal valid</span><strong>{{ formatNumber(coverage.valid_signal_symbols) }}</strong><small>BUY, HOLD, atau SELL</small></article>
           <article><span>NO SIGNAL</span><strong>{{ formatNumber(coverage.no_signal_symbols) }}</strong><small>Prasyarat data belum terpenuhi</small></article>
