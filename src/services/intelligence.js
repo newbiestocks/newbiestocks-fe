@@ -27,3 +27,22 @@ export async function getMarketCoverage(signalDate = '') {
   }
   return response.json()
 }
+
+
+// Calculate an ATR-based risk plan from stored OHLC history; never places an order.
+export async function createTradingPlan(symbol, source, payload) {
+  const params = new URLSearchParams({ source })
+  const response = await fetch(`/api/v1/stocks/${encodeURIComponent(symbol)}/trading-plan?${params}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Trading plan tidak dapat dihitung')
+    error.status = response.status
+    throw error
+  }
+  return response.json()
+}
