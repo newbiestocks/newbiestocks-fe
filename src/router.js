@@ -7,6 +7,12 @@ const page = (path, title, permission) => ({ path, component: null, meta: { titl
 const children = [
   ['/', 'Dashboard', () => import('./pages/Dashboard.vue')],
   ['/stocks', 'Data Saham', () => import('./pages/Stocks.vue')],
+  ['/watchlist', 'Watchlist', () => import('./pages/Watchlist.vue')],
+  ['/trade-plan', 'Trade Plan', () => import('./pages/TradePlan.vue')],
+  ['/journal', 'Trading Journal', () => import('./pages/Journal.vue')],
+  ['/dividends', 'Dividen & Pendapatan', () => import('./pages/Dividends.vue')],
+  ['/corporate-actions', 'Corporate Action', () => import('./pages/CorporateActions.vue')],
+  ['/notifications', 'Alert & Notifikasi', () => import('./pages/Notifications.vue')],
   ['/fundamental', 'Fundamental', () => import('./pages/Fundamental.vue')],
   ['/screener', 'Screener', () => import('./pages/Screener.vue')],
   ['/portfolios', 'Portofolio', () => import('./pages/Portfolio.vue')],
