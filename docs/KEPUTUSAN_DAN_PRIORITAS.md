@@ -66,3 +66,5 @@ Tidak ada migrasi, tes, koneksi provider atau perubahan aplikasi yang dilakukan 
 4. Produksi ML tetap ditahan sampai data point-in-time, walk-forward validation, biaya transaksi, kalibrasi, dan backtest dapat dilakukan.
 
 - News page now displays deterministic headline sentiment labels/scores and issuer/approved sector tags, with compact filters for sentiment and ticker. The UI explicitly explains that sentiment is a title-keyword heuristic, not ML or fact verification. Backend enrichment uses the issuer master and approved effective IDX-IC classifications; unmatched headlines stay visible without tags.
+
+- News page now shows separate GDELT/RSS provider sync indicators from API metadata, in addition to the legacy GDELT summary KPI. Provider status reflects collection attempts, not article freshness or source completeness.
