@@ -72,9 +72,13 @@ function time(value) {
 
 <template>
   <section>
-    <p class="eyebrow">KUALITAS DAN PROVENANCE</p>
-    <h1>Perbandingan Sumber Data</h1>
-    <p class="intro">Bandingkan penutupan dari dua provider pada tanggal perdagangan yang sama. Halaman ini membaca data yang sudah tersimpan dan tidak mengirim request ke provider.</p>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">KUALITAS DAN PROVENANCE</p>
+        <h1>Perbandingan Sumber Data</h1>
+        <p class="intro">Bandingkan penutupan dari dua provider pada tanggal perdagangan yang sama. Halaman ini membaca data yang sudah tersimpan dan tidak mengirim request ke provider.</p>
+      </div>
+    </header>
 
     <section class="panel">
       <h2>Parameter perbandingan</h2>
