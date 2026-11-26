@@ -25,6 +25,7 @@ const children = [
   ['/account', 'Keamanan Akun', () => import('./pages/Account.vue')],
   ['/source-settings', 'Pengaturan Sumber Data', () => import('./pages/SourceSettings.vue')],
   ['/source-comparison', 'Perbandingan Sumber', () => import('./pages/SourceComparison.vue')],
+  ['/market-sync-settings', 'Pengaturan Sinkronisasi Pasar', () => import('./pages/MarketSyncSettings.vue'), 'market.sync.config.manage'],
   ['/users', 'Pengguna dan Role', () => import('./pages/Users.vue'), 'user.view'],
   ['/audit', 'Audit Akses', () => import('./pages/Audit.vue'), 'system.audit'],
   ['/models', 'Registry Model', () => import('./pages/Models.vue'), 'model.manage'],
