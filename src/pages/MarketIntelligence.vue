@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
-import { getMarketCoverage, getMarketSignals } from '../services/intelligence'
+import { getMarketCoverage, getMarketSignals, createTradingPlan } from '../services/intelligence'
 
 const rows = ref([])
 const coverage = ref(null)
@@ -14,6 +14,10 @@ const selectedDate = ref('')
 const offset = ref(0)
 const hasMore = ref(false)
 const refreshedAt = ref(null)
+const tradingInputs = ref({})
+const tradingPlans = ref({})
+const tradingErrors = ref({})
+const tradingLoading = ref({})
 
 const counts = computed(() => ({
   total: rows.value.length,
@@ -75,6 +79,15 @@ async function load(nextOffset = 0) {
     coverageError.value = coverageResult.reason?.message || 'Cakupan data belum dapat dimuat.'
     coverageState.value = 'error'
   }
+}
+function tradingKey(item) { return item.symbol + ':' + item.source }
+async function calculatePlan(item) {
+ const key = tradingKey(item); const entry = Number(tradingInputs.value[key]);
+ if (!Number.isFinite(entry) || entry <= 0) { tradingErrors.value[key] = 'Masukkan harga entry yang valid dan lebih besar dari nol.'; return }
+ tradingLoading.value[key] = true; tradingErrors.value[key] = '';
+ try { const result = await createTradingPlan(item.symbol, item.source, { entry_price: entry }); tradingPlans.value[key] = result.data }
+ catch (err) { tradingErrors.value[key] = err.message || 'Trading plan tidak dapat dihitung.'; tradingPlans.value[key] = null }
+ finally { tradingLoading.value[key] = false }
 }
 function clearFilters() {
   selectedSignal.value = ''
@@ -200,6 +213,26 @@ onMounted(() => load(0))
                       <ul><li v-for="reason in item.rationale || []" :key="reason">{{ reason }}</li></ul>
                       <strong>Catatan risiko</strong>
                       <ul><li v-for="risk in item.risk_notes || []" :key="risk">{{ risk }}</li></ul>
+                      <section class="trading-plan-box">
+                        <strong>Trading Plan · ATR 14</strong>
+                        <p>Masukkan harga entry rencana untuk menghitung Stop Loss, Trailing Stop, dan Take Profit dari histori sumber ini.</p>
+                        <div class="trading-plan-controls">
+                          <input v-model="tradingInputs[tradingKey(item)]" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Harga entry (Rp)" :aria-label="'Harga entry ' + item.symbol">
+                          <button type="button" :disabled="tradingLoading[tradingKey(item)]" @click="calculatePlan(item)">{{ tradingLoading[tradingKey(item)] ? 'Menghitung...' : 'Hitung level' }}</button>
+                        </div>
+                        <p v-if="tradingErrors[tradingKey(item)]" class="trading-plan-error" role="alert">{{ tradingErrors[tradingKey(item)] }}</p>
+                        <div v-if="tradingPlans[tradingKey(item)]" class="trading-plan-levels">
+                          <div><span>Entry</span><strong>Rp {{ formatNumber(tradingPlans[tradingKey(item)].entry_price) }}</strong></div>
+                          <div><span>Stop Loss</span><strong class="plan-negative">Rp {{ formatNumber(tradingPlans[tradingKey(item)].stop_loss) }}</strong></div>
+                          <div><span>Trailing Stop saat ini</span><strong>Rp {{ formatNumber(tradingPlans[tradingKey(item)].trailing_stop.current) }}</strong></div>
+                          <div><span>Aktivasi trailing</span><strong>Rp {{ formatNumber(tradingPlans[tradingKey(item)].trailing_stop.activation_price) }}</strong></div>
+                          <div><span>Take Profit 1 · 1.5R</span><strong class="plan-positive">Rp {{ formatNumber(tradingPlans[tradingKey(item)].take_profit.tp_1) }}</strong></div>
+                          <div><span>Take Profit 2 · 2R</span><strong class="plan-positive">Rp {{ formatNumber(tradingPlans[tradingKey(item)].take_profit.tp_2) }}</strong></div>
+                          <div><span>Take Profit 3 · 3R</span><strong class="plan-positive">Rp {{ formatNumber(tradingPlans[tradingKey(item)].take_profit.tp_3) }}</strong></div>
+                          <div><span>ATR 14 · Risiko</span><strong>{{ formatNumber(tradingPlans[tradingKey(item)].atr_14) }} · {{ formatNumber(tradingPlans[tradingKey(item)].risk_percent) }}%</strong></div>
+                        </div>
+                        <small v-if="tradingPlans[tradingKey(item)]" class="trading-plan-disclaimer">{{ tradingPlans[tradingKey(item)].disclaimer }}</small>
+                      </section>
                       <small>Data {{ formatDate(item.market_date) }} · {{ item.data_status }} · Target trading belum ditentukan.</small>
                     </div>
                   </details>
@@ -273,6 +306,14 @@ onMounted(() => load(0))
 .reason-cell details summary{cursor:pointer;color:var(--ink);line-height:1.45}
 .signal-detail{padding:10px 0 2px;color:var(--muted);font-size:.72rem;line-height:1.5}
 .signal-detail strong{color:var(--ink)}.signal-detail ul{margin:4px 0 10px;padding-left:17px}.signal-detail small{font-size:.66rem}
+.trading-plan-box{margin:12px 0;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--app-bg)}
+.trading-plan-box>strong{font-size:.75rem}.trading-plan-box>p{margin:4px 0 9px;font-size:.68rem;color:var(--muted)}
+.trading-plan-controls{display:flex;gap:7px;max-width:430px}.trading-plan-controls input{flex:1;min-width:0;height:33px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.74rem}
+.trading-plan-controls button{padding:0 11px;border:1px solid var(--blue);border-radius:7px;background:var(--blue);color:var(--button-text);font-size:.7rem;font-weight:700}.trading-plan-controls button:disabled{opacity:.55}
+.trading-plan-error{color:var(--error)!important;font-size:.7rem!important}.trading-plan-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.trading-plan-levels div{min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.trading-plan-levels span{display:block;color:var(--muted);font-size:.62rem}
+.trading-plan-levels strong{display:block;margin-top:4px;font-size:.73rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.plan-negative{color:var(--error)}.plan-positive{color:#16a34a}
+.trading-plan-disclaimer{display:block;margin-top:8px;color:var(--muted);line-height:1.45}@media(max-width:700px){.trading-plan-levels{grid-template-columns:repeat(2,minmax(0,1fr))}.trading-plan-controls{max-width:none}}
 .intelligence-empty,.intelligence-state{display:grid;justify-items:center;text-align:center;gap:7px;padding:48px 18px;color:var(--muted)}
 .intelligence-empty strong,.intelligence-state strong{color:var(--ink)}
 .intelligence-empty p,.intelligence-state p{margin:0;font-size:.8rem}
