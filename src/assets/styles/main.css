@@ -113,7 +113,7 @@
 
 /* News intelligence tags and compact filters */
 .news-filters{grid-template-columns:minmax(220px,2fr) repeat(5,minmax(112px,1fr)) auto}
-.news-sentiment-positive{border-color:color-mix(in srgb,var(--success) 45%,var(--line));background:color-mix(in srgb,var(--success) 10%,var(--surface));color:var(--success)}
+.news-sentiment-positive{border-color:color-mix(in srgb,var(--teal) 45%,var(--line));background:color-mix(in srgb,var(--teal) 10%,var(--surface));color:var(--teal)}
 .news-sentiment-negative{border-color:color-mix(in srgb,var(--error) 45%,var(--line));background:color-mix(in srgb,var(--error) 9%,var(--surface));color:var(--error)}
 .news-sentiment-neutral,.news-sentiment-mixed{background:var(--surface-2,var(--surface));color:var(--muted)}
 .news-issuer-chip{border-color:color-mix(in srgb,var(--blue) 35%,var(--line));color:var(--blue);font-weight:700}
