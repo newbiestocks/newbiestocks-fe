@@ -120,7 +120,6 @@ watch(() => props.modelValue, () => {
     if (index >= 0) activeIndex.value = index
   }
   if (props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined) invalid.value = false
-  }
 })
 </script>
 
