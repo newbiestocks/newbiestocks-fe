@@ -173,3 +173,39 @@
 .app-content>section:not(.dashboard-content) .form-grid label{font-size:.8rem}
 .app-content>section:not(.dashboard-content) .form-grid input,.app-content>section:not(.dashboard-content) .form-grid select{min-height:39px}
 @media(max-width:639px){.page-heading,.news-heading,.intelligence-heading{flex-direction:column;align-items:flex-start;gap:10px}.page-heading h1,.news-heading h1,.intelligence-heading h1{font-size:1.4rem}.app-content>section:not(.dashboard-content)>.panel{padding:14px}}
+
+
+/* Detail saham berbentuk disclosure panel, bukan dialog yang menutupi konteks daftar. */
+.stocks-page .stocks-section-heading,.stocks-page .stock-detail-heading,.stocks-page .stock-detail-subheading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.stocks-page .stocks-section-heading h2{margin:0 0 4px}
+.stocks-page .stocks-section-heading p,.stocks-page .stock-detail-heading p{margin:0;color:var(--muted);font-size:.78rem;line-height:1.45}
+.stocks-page .stocks-count{padding:5px 9px;border-radius:99px;background:var(--accent-soft);color:var(--blue);font-size:.72rem;font-weight:700;white-space:nowrap}
+.stocks-page .stock-symbols button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--app-bg);color:var(--ink);font-weight:750;text-decoration:none;transition:background .15s,border-color .15s}
+.stocks-page .stock-symbols button:hover,.stocks-page .stock-symbols button.active{border-color:var(--blue);background:var(--accent-soft);color:var(--blue)}
+.stocks-page .stock-symbols button span{color:var(--muted);font-size:.72rem}
+.stocks-page .stock-detail-dropdown{margin-top:16px;padding:17px;border:1px solid var(--line);border-radius:11px;background:var(--app-bg)}
+.stocks-page .stock-detail-heading{align-items:center;margin-bottom:14px}
+.stocks-page .stock-detail-heading .eyebrow{margin:0 0 3px;font-size:.62rem}
+.stocks-page .stock-detail-heading h3{margin:0 0 4px;font-size:1.2rem;letter-spacing:-.03em}
+.stocks-page .stock-detail-close{padding:6px 10px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:.74rem;text-decoration:none}
+.stocks-page .stock-detail-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+.stocks-page .stock-detail-metrics article,.stocks-page .stock-indicator-grid>div{min-width:0;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.stocks-page .stock-detail-metrics span,.stocks-page .stock-indicator-grid span{display:block;color:var(--muted);font-size:.68rem}
+.stocks-page .stock-detail-metrics strong,.stocks-page .stock-indicator-grid strong{display:block;margin-top:5px;font-size:.88rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stocks-page .stock-detail-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,1fr);gap:12px;margin-top:12px}
+.stocks-page .stock-detail-chart,.stocks-page .stock-detail-fundamentals{min-width:0;padding:13px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.stocks-page .stock-detail-subheading{align-items:center;margin-bottom:10px}
+.stocks-page .stock-detail-subheading h4{margin:0;font-size:.85rem}
+.stocks-page .stock-detail-subheading>span{color:var(--muted);font-size:.65rem;text-align:right}
+.stocks-page .stock-fundamental-list{display:grid}
+.stocks-page .stock-fundamental-list>div{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:.75rem}
+.stocks-page .stock-fundamental-list span,.stocks-page .stock-fundamental-list strong{min-width:0;overflow-wrap:anywhere}
+.stocks-page .stock-fundamental-list span small{display:block;margin-top:3px;color:var(--muted);font-size:.64rem;font-weight:400}
+.stocks-page .stock-fundamental-list strong{text-align:right;font-variant-numeric:tabular-nums}
+.stocks-page .stock-fundamental-list strong small{color:var(--muted);font-size:.64rem;font-weight:500}
+.stocks-page .stock-detail-muted,.stocks-page .stock-detail-state,.stocks-page .stock-detail-provenance{color:var(--muted);font-size:.72rem;line-height:1.5}
+.stocks-page .stock-detail-error{color:var(--error);font-size:.75rem}
+.stocks-page .stock-detail-provenance{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.stocks-page .stock-indicator-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:850px){.stocks-page .stock-detail-grid{grid-template-columns:minmax(0,1fr)}.stocks-page .stock-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.stocks-page .stock-detail-dropdown{padding:12px}.stocks-page .stock-detail-subheading{align-items:flex-start;flex-direction:column}.stocks-page .stock-detail-subheading>span{text-align:left}.stocks-page .stock-fundamental-list>div{font-size:.7rem}}
