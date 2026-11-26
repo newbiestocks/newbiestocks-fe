@@ -62,3 +62,16 @@ export async function createTradingPlan(symbol, source, payload) {
   }
   return response.json()
 }
+
+
+// Local monthly Api.co.id request meter; this is not the provider's billing counter.
+export async function getProviderQuota() {
+  const response = await fetch('/api/v1/market/provider-quota', { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Status kuota API tidak dapat dimuat')
+    error.status = response.status
+    throw error
+  }
+  return response.json()
+}
