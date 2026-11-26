@@ -70,3 +70,5 @@ Tidak ada migrasi, tes, koneksi provider atau perubahan aplikasi yang dilakukan 
 - News page now shows separate GDELT/RSS provider sync indicators from API metadata, in addition to the legacy GDELT summary KPI. Provider status reflects collection attempts, not article freshness or source completeness.
 
 - Market Intelligence and Dashboard disclosures now explain that the heuristic score combines technical/fundamental components with 10% headline sentiment when recent relevant news exists; missing news is not imputed. Registry UI displays balanced accuracy, F1, and whether walk-forward accuracy beats the majority baseline. None of these metrics imply calibrated predictions or production readiness.
+
+- Market Intelligence signal details now offer an ATR(14) trading-plan calculator. Users enter a planned entry and optionally a peak price; the UI displays stop loss, trailing-stop activation/current level, three take-profit targets, ATR/risk percentage, and overlays all levels on the stored historical price chart. It does not execute orders or auto-fill an entry recommendation. The calculation is a heuristic and its limitations are disclosed.
