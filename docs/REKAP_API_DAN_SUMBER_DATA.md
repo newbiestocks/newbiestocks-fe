@@ -80,3 +80,11 @@ Urutan yang disarankan: sepakati cakupan fase dan data yang sah; selesaikan keam
 - Backend endpoint baru yang digunakan: `GET /api/v1/market-intelligence/coverage?signal_date=YYYY-MM-DD`; memerlukan sesi dan permission `market.view`.
 - Coverage bersifat faktual terhadap isi tabel master emiten yang diimpor. Jika CSV universe belum diverifikasi, angka tersebut tidak membuktikan cakupan seluruh IDX.
 - Build, lint, test, browser visual review, migrasi dan query database belum dijalankan. Integrasi UI masih menunggu review lintas-repo dan validasi lokal.
+
+## 2026-11-26 — hasil audit IDX dan kuota provider
+
+- IDX Daftar Saham: `https://www.idx.co.id/id/data-pasar/data-saham/daftar-saham`. Snapshot halaman yang ditinjau menampilkan 944 entri dengan kode, nama perusahaan, dan papan pencatatan. Ini bukan CSV yang sudah diimpor; jumlah dapat berubah.
+- Api.co.id Daily: provider menyatakan endpoint riwayat harian tersedia pada Free tier 500 hit/bulan dan batas 30 request/menit. Satu full pass untuk 944 emiten memerlukan sedikitnya 944 hit sebelum pagination/retry; kuota Free tidak mencukupi untuk full-universe harian.
+- Yahoo Finance/yfinance: tetap hanya untuk riset/penggunaan personal opt-in, bukan feed multi-user default. Tidak ada izin redistribusi yang diasumsikan.
+- Importer backend pada branch `feat/market-data-coverage-trust` mendukung kolom kode, nama emiten, dan papan pencatatan. Ia tidak mengambil harga secara default; Yahoo memerlukan flag eksplisit.
+- Tidak ada provider harga otomatis dengan hak multi-user dan cakupan seluruh IDX yang sudah diverifikasi. Dashboard/Market Intelligence menampilkan coverage dari master CSV dan data tersimpan agar kekosongan tidak disamarkan.
