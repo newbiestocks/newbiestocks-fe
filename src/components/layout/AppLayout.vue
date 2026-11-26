@@ -7,7 +7,7 @@ import { auth } from '../../services/auth'
 import { useSessionStore } from '../../stores/session'
 import NotificationBell from '../notification/NotificationBell.vue'
 import AccountMenu from './AccountMenu.vue'
-import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
+import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, Star, BellRing, ClipboardPenLine, WalletCards, CalendarClock, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
@@ -23,6 +23,12 @@ const user = computed(() => session.profile)
 const navigation = computed(() => [
   { path:'/', label:'Dashboard', icon:LayoutDashboard },
   { path:'/stocks', label:'Data Saham', icon:ChartCandlestick },
+  { path:'/watchlist', label:'Watchlist', icon:Star },
+  { path:'/trade-plan', label:'Trade Plan', icon:ClipboardPenLine },
+  { path:'/journal', label:'Trading Journal', icon:ClipboardList },
+  { path:'/dividends', label:'Dividen & Pendapatan', icon:WalletCards },
+  { path:'/corporate-actions', label:'Corporate Action', icon:CalendarClock },
+  { path:'/notifications', label:'Alert & Notifikasi', icon:BellRing },
   { path:'/fundamental', label:'Fundamental', icon:Landmark },
   { path:'/screener', label:'Screener', icon:Search },
   { path:'/portfolios', label:'Portofolio', icon:BriefcaseBusiness },
