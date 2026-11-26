@@ -47,3 +47,20 @@ Tanggal: 25 November 2026. Menanggapi `REKAP_BELUM_DIKERJAKAN.md` dari folder Do
 - Siapa pemilik staging, backup dan operasional, serta kapan target penggunaan publik? Tanpa jawaban ini kesiapan operasional tidak bisa dinyatakan selesai.
 
 Tidak ada migrasi, tes, koneksi provider atau perubahan aplikasi yang dilakukan saat menyusun keputusan ini. Dokumen ini disimpan di frontend karena direktori backend berada di luar area tulis sesi; development log backend belum diperbarui.
+
+## Pembaruan hasil audit sumber data — 26 November 2026
+
+- Halaman resmi IDX **Daftar Saham**: `https://www.idx.co.id/id/data-pasar/data-saham/daftar-saham`. Saat ditinjau, halaman menampilkan 944 entri dengan kode, nama perusahaan, dan papan pencatatan. Jumlah ini dinamis; CSV resmi belum diunduh atau diimpor ke database.
+- Importer backend pada branch `feat/market-data-coverage-trust` sudah disiapkan untuk membaca kode, nama emiten, papan pencatatan, serta menyimpan URL sumber. Ini belum membuktikan isi CSV lengkap atau data harga tersedia.
+- Api.co.id menyebut endpoint Daily tersedia pada Free tier 500 hit/bulan. Satu permintaan per 944 emiten saja sudah melebihi kuota untuk satu full-universe pass. Perlu sumber/kuota lain atau pengambilan bertahap; jangan menyatakan cakupan harian penuh.
+- Yahoo Finance/yfinance tetap dibatasi ke opt-in riset/penggunaan personal; jangan jadikan feed multi-user atau redistribusi tanpa hak yang sesuai.
+- Backend branch menambahkan coverage API dan deduplikasi satu sinyal per emiten. Frontend branch menambahkan panel coverage dan hitungan global dashboard.
+- Belum ada sumber harga otomatis yang hak penggunaan multi-user dan cakupan seluruh emiten IDX-nya sudah diverifikasi. Sampai itu tersedia, simbol tanpa data harus tetap NO SIGNAL.
+- Perubahan berada di branch terpisah dan belum dibuat PR/di-merge. Tidak ada migrasi, build, test, browser test, data sync, provider request, atau training yang dijalankan.
+
+### Keputusan yang tetap tertunda
+
+1. Sediakan/download CSV terbaru dari IDX dan verifikasi row count, duplikasi, nama, papan, serta tanggal sumber sebelum import.
+2. Tentukan apakah data harga akan memakai sumber berlisensi, kuota API gratis terbatas untuk subset, atau impor manual. Jangan aktifkan paket berbayar tanpa persetujuan eksplisit.
+3. Konfigurasikan dan operasikan scheduler hanya setelah sumber harga dan feed berita yang sah tersedia.
+4. Produksi ML tetap ditahan sampai data point-in-time, walk-forward validation, biaya transaksi, kalibrasi, dan backtest dapat dilakukan.
