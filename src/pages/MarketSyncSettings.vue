@@ -54,7 +54,12 @@ async function save() {
   message.value = ''
   try {
     const payload = {
-      ...form,
+      enabled: form.enabled,
+      schedule_time: form.schedule_time,
+      timezone: form.timezone,
+      provider: form.provider,
+      api_co_id_enabled: form.api_co_id_enabled,
+      yahoo_enabled: form.yahoo_enabled,
       max_symbols: Number(form.max_symbols),
       expected_symbol_count: form.expected_symbol_count === '' || form.expected_symbol_count == null
         ? null : Number(form.expected_symbol_count),
