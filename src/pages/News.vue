@@ -12,10 +12,13 @@ const keyword = ref('')
 const publisherFilter = ref('')
 const languageFilter = ref('')
 const countryFilter = ref('')
+const sentimentFilter = ref('')
+const issuerFilter = ref('')
 
 const publishers = computed(() => [...new Set(rows.value.map(item => item.publisher).filter(Boolean))].sort())
 const languages = computed(() => [...new Set(rows.value.map(item => item.language).filter(Boolean))].sort())
 const countries = computed(() => [...new Set(rows.value.map(item => item.source_country).filter(Boolean))].sort())
+const issuers = computed(() => [...new Set(rows.value.flatMap(item => (item.issuer_tags || []).map(tag => tag.symbol)).filter(Boolean))].sort())
 const filteredRows = computed(() => {
   const query = keyword.value.trim().toLocaleLowerCase('id-ID')
   return rows.value.filter(item => {
@@ -24,6 +27,8 @@ const filteredRows = computed(() => {
       && (!publisherFilter.value || item.publisher === publisherFilter.value)
       && (!languageFilter.value || item.language === languageFilter.value)
       && (!countryFilter.value || item.source_country === countryFilter.value)
+      && (!sentimentFilter.value || item.sentiment === sentimentFilter.value)
+      && (!issuerFilter.value || (item.issuer_tags || []).some(tag => tag.symbol === issuerFilter.value))
   })
 })
 const sourceCount = computed(() => new Set(rows.value.map(item => item.publisher).filter(Boolean)).size)
@@ -48,6 +53,8 @@ function resetFilters() {
   publisherFilter.value = ''
   languageFilter.value = ''
   countryFilter.value = ''
+  sentimentFilter.value = ''
+  issuerFilter.value = ''
 }
 function formatTime(value) {
   if (!value || Number.isNaN(new Date(value).getTime())) return 'Waktu tidak tersedia'
@@ -149,7 +156,13 @@ onMounted(() => load(0))
           <label>Negara sumber
             <BaseSelect v-model="countryFilter" :options="[{ value: '', label: 'Semua negara' }, ...countries.map(item => ({ value: item, label: item }))]" />
           </label>
-          <button class="news-reset" :disabled="!keyword && !publisherFilter && !languageFilter && !countryFilter" @click="resetFilters">Reset</button>
+          <label>Sentimen judul
+            <BaseSelect v-model="sentimentFilter" :options="[{ value: '', label: 'Semua sentimen' }, { value: 'positive', label: 'Positif' }, { value: 'neutral', label: 'Netral' }, { value: 'negative', label: 'Negatif' }, { value: 'mixed', label: 'Campuran' }]" />
+          </label>
+          <label>Emiten
+            <BaseSelect v-model="issuerFilter" :options="[{ value: '', label: 'Semua emiten' }, ...issuers.map(item => ({ value: item, label: item }))]" />
+          </label>
+          <button class="news-reset" :disabled="!keyword && !publisherFilter && !languageFilter && !countryFilter && !sentimentFilter && !issuerFilter" @click="resetFilters">Reset</button>
         </div>
         <p v-if="state === 'error'" class="news-inline-error" role="alert">{{ error }}</p>
         <div v-if="state === 'loading' && rows.length" class="news-loading-line">Memperbarui daftar berita...</div>
@@ -166,6 +179,8 @@ onMounted(() => load(0))
                 <span class="news-publisher">{{ item.publisher || 'Publisher tidak diketahui' }}</span>
                 <span v-if="item.language" class="news-chip">{{ item.language }}</span>
                 <span v-if="item.source_country" class="news-chip">{{ item.source_country }}</span>
+                <span v-if="item.sentiment" class="news-chip" :class="`news-sentiment-${item.sentiment}`">{{ { positive: 'Positif', neutral: 'Netral', negative: 'Negatif', mixed: 'Campuran' }[item.sentiment] || item.sentiment }} · {{ Number(item.sentiment_score || 0).toFixed(2) }}</span>
+                <span v-for="tag in (item.issuer_tags || [])" :key="tag.symbol" class="news-chip news-issuer-chip" :title="`${tag.issuer_name || tag.symbol}${tag.sector ? ` · ${tag.sector}` : ''}`">{{ tag.symbol }}<template v-if="tag.sector"> · {{ tag.sector }}</template></span>
               </div>
               <h3><a v-if="safeLink(item.url)" :href="safeLink(item.url)" target="_blank" rel="noopener noreferrer">{{ item.title }}</a><span v-else>{{ item.title }}</span></h3>
               <div class="news-item-footer">
@@ -185,6 +200,6 @@ onMounted(() => load(0))
         </footer>
       </section>
     </template>
-    <p class="news-disclaimer">Informasi berita bersifat referensi. Halaman ini belum melakukan klasifikasi sentimen, verifikasi fakta, atau penilaian dampak emiten. Jangan gunakan judul berita sebagai satu-satunya dasar keputusan investasi.</p>
+    <p class="news-disclaimer">Sentimen merupakan heuristik berbasis kata pada judul, bukan model ML, bukan verifikasi fakta, dan bukan ukuran dampak kausal terhadap harga. Tag emiten memakai pencocokan kode/nama dari master emiten; berita tanpa kecocokan tetap ditampilkan tanpa tag. Gunakan sebagai konteks tambahan, bukan satu-satunya dasar keputusan investasi.</p>
   </section>
 </template>
