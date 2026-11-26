@@ -14,8 +14,9 @@ export async function getMarketSignals(filters = {}, offset = 0) {
 }
 
 // Market breadth and sector participation from the selected stored price source.
-export async function getMarketRegime(signalDate = '', source = 'api.co.id') {
-  const params = new URLSearchParams({ source })
+export async function getMarketRegime(signalDate = '', source = '') {
+  const params = new URLSearchParams()
+  if (source) params.set('source', source)
   if (signalDate) params.set('signal_date', signalDate)
   const response = await fetch(`/api/v1/market-intelligence/market-regime?${params}`, { credentials: 'same-origin' })
   if (!response.ok) {
