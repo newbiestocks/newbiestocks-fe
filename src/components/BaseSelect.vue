@@ -14,6 +14,8 @@ const emit = defineEmits(['update:modelValue', 'change'])
 const uid = useId()
 const root = ref(null)
 const trigger = ref(null)
+const formElement = ref(null)
+const invalid = ref(false)
 const open = ref(false)
 const activeIndex = ref(-1)
 const listboxId = `base-select-listbox-${uid}`
@@ -47,6 +49,7 @@ function toggleList() {
 }
 function choose(option) {
   if (!option || option.disabled || props.disabled) return
+  invalid.value = false
   emit('update:modelValue', option.value)
   emit('change', option.value)
   closeList()
@@ -93,21 +96,36 @@ function handleKeydown(event) {
 function onDocumentPointer(event) {
   if (root.value && !root.value.contains(event.target)) closeList()
 }
-onMounted(() => document.addEventListener('pointerdown', onDocumentPointer))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointer))
+function onFormSubmit(event) {
+  if (props.required && (props.modelValue === '' || props.modelValue === null || props.modelValue === undefined)) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    invalid.value = true
+    openList()
+    trigger.value?.focus()
+  }
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocumentPointer)
+  formElement.value = root.value?.closest('form') || null
+  formElement.value?.addEventListener('submit', onFormSubmit, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointer)
+  formElement.value?.removeEventListener('submit', onFormSubmit, true)
+})
 watch(() => props.modelValue, () => {
   if (open.value) {
     const index = props.options.findIndex(option => String(option.value) === String(props.modelValue) && !option.disabled)
     if (index >= 0) activeIndex.value = index
+  }
+  if (props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined) invalid.value = false
   }
 })
 </script>
 
 <template>
   <div ref="root" class="base-select" :class="{ 'is-open': open, 'is-disabled': disabled }" @keydown="handleKeydown">
-    <select class="base-select__native" tabindex="-1" aria-hidden="true" :value="modelValue" :required="required" :disabled="disabled">
-      <option v-for="(option, index) in options" :key="`${String(option.value)}-${index}`" :value="option.value" :disabled="option.disabled">{{ option.label }}</option>
-    </select>
     <button
       ref="trigger"
       class="base-select__trigger"
@@ -119,10 +137,11 @@ watch(() => props.modelValue, () => {
       :aria-activedescendant="activeOptionId"
       :aria-disabled="disabled"
       :aria-required="required"
+      :aria-invalid="invalid"
       :disabled="disabled"
       @click="toggleList"
     >
-      <span class="base-select__value" :class="{ 'is-placeholder': !selectedOption }">{{ selectedOption?.label ?? placeholder }}</span>
+      <span class="base-select__value" :class="{ 'is-placeholder': !selectedOption || selectedOption.disabled }">{{ selectedOption?.label ?? placeholder }}</span>
       <span class="base-select__chevron" aria-hidden="true"></span>
     </button>
     <Transition name="base-select-pop">
@@ -150,10 +169,10 @@ watch(() => props.modelValue, () => {
 
 <style scoped>
 .base-select{position:relative;display:block;width:100%;min-width:0;color:var(--ink);font:inherit}
-.base-select .base-select__native{position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;background:none;color:transparent;font-size:1px;line-height:1px;pointer-events:none}
 .base-select__trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:38px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;line-height:1.35;text-align:left;text-decoration:none;cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
 .base-select__trigger:hover{border-color:var(--blue)}
 .base-select__trigger:focus-visible{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
+.base-select__trigger[aria-invalid="true"]{border-color:var(--error);box-shadow:0 0 0 2px color-mix(in srgb,var(--error) 14%,transparent)}
 .base-select__value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .base-select__value.is-placeholder{color:var(--muted)}
 .base-select__chevron{width:8px;height:8px;flex:none;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .16s ease}
