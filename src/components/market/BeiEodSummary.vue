@@ -3,8 +3,22 @@ import { onMounted, ref } from 'vue'
 import { getBeiEodSummary } from '../../services/market'
 
 const rows = ref([])
+const rejectedRows = ref(0)
 const state = ref('loading')
 const error = ref('')
+
+// Jangan pernah merender artefak konflik Git yang mungkin ikut masuk ke file impor.
+const conflictArtifact = value => typeof value === 'string' && /^(?:<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)/.test(value.trim())
+const cleanRows = payload => {
+  const valid = []
+  let rejected = 0
+  for (const row of Array.isArray(payload) ? payload : []) {
+    if (!row || Object.values(row).some(conflictArtifact)) rejected += 1
+    else valid.push(row)
+  }
+  rejectedRows.value = rejected
+  return valid
+}
 
 function number(value) {
   if (value == null || value === '') return '—'
@@ -23,8 +37,10 @@ async function load() {
   state.value = 'loading'
   error.value = ''
   try {
-    rows.value = await getBeiEodSummary({ limit: 12 })
-    state.value = rows.value.length ? 'ready' : 'empty'
+    const payload = await getBeiEodSummary({ limit: 12 })
+    rows.value = cleanRows(payload)
+    state.value = rows.value.length ? 'ready' : rejectedRows.value ? 'error' : 'empty'
+    if (rejectedRows.value && !rows.value.length) error.value = 'Data BEI berisi baris rusak atau artefak merge-conflict. Periksa file impor sumber sebelum memuat ulang.'
   } catch (err) {
     error.value = err.message || 'Ringkasan BEI belum dapat dimuat.'
     state.value = [401, 403].includes(err.status) ? 'denied' : 'error'
@@ -46,7 +62,8 @@ onMounted(load)
     <p v-else-if="state === 'denied'" class="bei-eod-error" role="alert">Anda tidak memiliki izin melihat data pasar.</p>
     <div v-else-if="state === 'error'" class="bei-eod-error" role="alert">{{ error }} <button type="button" @click="load">Coba lagi</button></div>
     <p v-else-if="state === 'empty'" class="bei-eod-muted">Belum ada file ringkasan BEI yang diimpor.</p>
-    <div v-else class="bei-eod-table-wrap">
+    <p v-if="rejectedRows" class="bei-eod-warning" role="status">{{ rejectedRows }} baris tidak ditampilkan karena terdeteksi artefak konflik Git atau data rusak. Periksa file impor sumber.</p>
+    <div v-if="rows.length" class="bei-eod-table-wrap">
       <table>
         <thead><tr><th>Emiten</th><th>Tanggal</th><th>Penutupan</th><th>Tertinggi</th><th>Terendah</th><th>Perubahan</th><th>Volume</th><th>Nilai Transaksi</th><th>Frekuensi</th><th>Diimpor (WIB)</th></tr></thead>
         <tbody>
@@ -80,6 +97,7 @@ onMounted(load)
 .bei-eod-table-wrap th:first-child,.bei-eod-table-wrap td:first-child{text-align:left}
 .bei-eod-table-wrap th{color:var(--muted);font-weight:650}
 .bei-eod-error{font-size:.78rem;color:var(--error)}
+.bei-eod-warning{margin:0 0 10px;padding:9px 11px;border:1px solid var(--warning, #d97706);border-radius:8px;color:var(--warning, #d97706);font-size:.74rem;line-height:1.45}
 .bei-eod-error button{margin-left:6px}
 @media(max-width:680px){.bei-eod-card{padding:12px}}
 </style>

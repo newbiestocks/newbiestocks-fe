@@ -11,6 +11,8 @@ async function request(path, options = {}) {
 }
 export const admin = {
   users: (offset = 0) => request(`/users?limit=20&offset=${offset}`),
+  marketSyncConfig: () => request('/admin/market-sync-config'),
+  updateMarketSyncConfig: config => request('/admin/market-sync-config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config) }),
   updateStatus: (id, is_active) => request(`/users/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active }) }),
   audit: (offset = 0) => request(`/system/audit?limit=20&offset=${offset}`),
   roles: () => request('/roles'),

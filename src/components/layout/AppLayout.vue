@@ -7,7 +7,7 @@ import { auth } from '../../services/auth'
 import { useSessionStore } from '../../stores/session'
 import NotificationBell from '../notification/NotificationBell.vue'
 import AccountMenu from './AccountMenu.vue'
-import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
+import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Settings, Database, GitCompareArrows, ChartCandlestick, FlaskConical, Newspaper, UsersRound, ChartNoAxesCombined, ClipboardList, Search, CalendarDays, Landmark, BrainCircuit, Star, BellRing, ClipboardPenLine, WalletCards, CalendarClock, Clock3, X, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon } from 'lucide-vue-next'
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
@@ -23,6 +23,12 @@ const user = computed(() => session.profile)
 const navigation = computed(() => [
   { path:'/', label:'Dashboard', icon:LayoutDashboard },
   { path:'/stocks', label:'Data Saham', icon:ChartCandlestick },
+  { path:'/watchlist', label:'Watchlist', icon:Star },
+  { path:'/trade-plan', label:'Trade Plan', icon:ClipboardPenLine },
+  { path:'/journal', label:'Trading Journal', icon:ClipboardList },
+  { path:'/dividends', label:'Dividen & Pendapatan', icon:WalletCards },
+  { path:'/corporate-actions', label:'Corporate Action', icon:CalendarClock },
+  { path:'/notifications', label:'Alert & Notifikasi', icon:BellRing },
   { path:'/fundamental', label:'Fundamental', icon:Landmark },
   { path:'/screener', label:'Screener', icon:Search },
   { path:'/portfolios', label:'Portofolio', icon:BriefcaseBusiness },
@@ -35,6 +41,7 @@ const navigation = computed(() => [
   { path:'/account', label:'Keamanan Akun', icon:Settings },
   { path:'/source-settings', label:'Sumber Data', icon:Database },
   { path:'/source-comparison', label:'Perbandingan Sumber', icon:GitCompareArrows },
+  { path:'/market-sync-settings', label:'Pengaturan Sinkronisasi', icon:Clock3, permission:'market.sync.config.manage' },
   { path:'/users', label:'Pengguna dan Role', icon:UsersRound, permission:'user.view' },
   { path:'/audit', label:'Audit Akses', icon:ClipboardList, permission:'system.audit' },
   { path:'/models', label:'Registry Model', icon:BrainCircuit, permission:'model.manage' },

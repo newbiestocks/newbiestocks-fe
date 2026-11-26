@@ -457,4 +457,30 @@ onMounted(() => load(0))
 .regime-note{margin-top:12px;line-height:1.5}
 @media(max-width:1100px){.regime-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.regime-panel{padding:13px}.regime-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.regime-heading{flex-direction:column}}
+
+/* Selaraskan hierarki dan kepadatan dengan Dashboard tanpa menghapus panel analisis khusus. */
+.intelligence-page{max-width:1500px;margin:0 auto;padding:4px 0 22px;color:var(--ink)}
+.intelligence-heading{align-items:flex-start;gap:18px;margin:0 0 18px}
+.intelligence-heading h1{font-size:clamp(1.65rem,2.3vw,2.15rem);line-height:1.15;letter-spacing:-.045em;margin:4px 0 6px}
+.intelligence-intro{max-width:760px;margin:0;color:var(--muted);font-size:.82rem;line-height:1.45}
+.intelligence-config{margin-bottom:14px;padding:10px 13px;border-radius:10px;font-size:.74rem}
+.intelligence-kpis{gap:9px;margin-bottom:14px}
+.intelligence-kpis article{padding:12px 14px;border-radius:10px}
+.intelligence-panel,.regime-panel,.coverage-panel,.quota-panel{border-radius:12px}
+.intelligence-panel-head{padding:15px 16px 11px}
+.intelligence-panel-head h2,.regime-heading h2{font-size:.98rem;letter-spacing:-.02em}
+.intelligence-panel-head p,.regime-heading p{font-size:.75rem;line-height:1.45}
+.intelligence-refresh{border-radius:8px;padding:8px 13px;font-size:.78rem}
+.regime-panel{margin:14px 0;padding:16px;border-radius:12px}
+.regime-summary{gap:8px}
+.regime-summary>div{padding:10px;border-radius:9px}
+@media(max-width:639px){
+ .intelligence-page{padding:4px 0 18px}
+ .intelligence-heading{flex-direction:column;align-items:flex-start;gap:10px}
+ .intelligence-heading h1{font-size:1.4rem}
+ .intelligence-refresh{align-self:flex-start}
+ .intelligence-config{gap:7px;padding:9px;font-size:.7rem}
+ .intelligence-panel-head{padding:13px}
+ .regime-panel{padding:13px}
+}
 </style>
