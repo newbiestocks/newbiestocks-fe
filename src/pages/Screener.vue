@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { runScreener } from '../services/screener'
 import { getMarketSources } from '../services/market'
 import { useSessionStore } from '../stores/session'
@@ -116,7 +117,6 @@ function time(value) {
 function display(value) {
   return value === null || value === undefined ? '—' : value
 }
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 
 <template>
