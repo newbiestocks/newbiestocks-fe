@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
 import { getStockHistory } from '../services/market'
-import { getMarketCoverage, getMarketRegime, getMarketSignals, createTradingPlan } from '../services/intelligence'
+import { getMarketCoverage, getMarketRegime, getMarketSignals, getProviderQuota, createTradingPlan } from '../services/intelligence'
 
 const rows = ref([])
 const coverage = ref(null)
@@ -12,6 +12,9 @@ const coverageError = ref('')
 const marketRegime = ref(null)
 const marketRegimeState = ref('loading')
 const marketRegimeError = ref('')
+const providerQuota = ref(null)
+const providerQuotaState = ref('loading')
+const providerQuotaError = ref('')
 const state = ref('loading')
 const error = ref('')
 const selectedSignal = ref('')
@@ -57,13 +60,14 @@ async function load(nextOffset = 0) {
   state.value = 'loading'
   error.value = ''
   coverageError.value = ''
-  const [signalsResult, coverageResult, regimeResult] = await Promise.allSettled([
+  const [signalsResult, coverageResult, regimeResult, quotaResult] = await Promise.allSettled([
     getMarketSignals({
       signal_date: selectedDate.value,
       signal: selectedSignal.value,
     }, nextOffset),
     getMarketCoverage(selectedDate.value),
     getMarketRegime(selectedDate.value),
+    getProviderQuota(),
   ])
 
   if (signalsResult.status === 'fulfilled') {
@@ -96,6 +100,16 @@ async function load(nextOffset = 0) {
     marketRegime.value = null
     marketRegimeError.value = regimeResult.reason?.message || 'Kondisi pasar belum dapat dimuat.'
     marketRegimeState.value = 'error'
+  }
+
+  if (quotaResult.status === 'fulfilled') {
+    providerQuota.value = quotaResult.value.data || null
+    providerQuotaState.value = 'ready'
+    providerQuotaError.value = ''
+  } else {
+    providerQuota.value = null
+    providerQuotaError.value = quotaResult.reason?.message || 'Meter kuota belum dapat dimuat.'
+    providerQuotaState.value = 'error'
   }
 }
 function tradingKey(item) { return item.symbol + ':' + item.source }
@@ -171,6 +185,25 @@ onMounted(() => load(0))
       <span>Target publikasi <strong>Night · WIB</strong></span>
       <span class="config-note">Sinyal bukan perintah transaksi.</span>
     </div>
+
+    <section class="quota-panel" aria-label="Pemakaian kuota provider">
+      <div class="quota-panel-heading">
+        <div><h2>Kuota data API</h2><p>Meter reservasi request Api.co.id bulan {{ providerQuota?.usage_month || 'ini' }}</p></div>
+        <span v-if="providerQuotaState === 'ready'" class="quota-local-label">Meter lokal</span>
+      </div>
+      <p v-if="providerQuotaState === 'loading'" class="coverage-state">Memuat status kuota...</p>
+      <p v-else-if="providerQuotaState === 'error'" class="coverage-state" role="status">{{ providerQuotaError }}</p>
+      <div v-else-if="providerQuota" class="quota-content">
+        <div class="quota-numbers">
+          <strong>{{ formatNumber(providerQuota.used) }} <small>/ {{ formatNumber(providerQuota.limit) }} hit</small></strong>
+          <span>{{ formatNumber(providerQuota.remaining) }} hit tersisa</span>
+        </div>
+        <div class="quota-track" role="progressbar" :aria-valuenow="providerQuota.used" :aria-valuemin="0" :aria-valuemax="providerQuota.limit">
+          <span :style="{ width: (providerQuota.limit ? Math.min(100, providerQuota.used / providerQuota.limit * 100) : 0) + '%' }"></span>
+        </div>
+        <p class="quota-disclaimer">Pemakaian yang dicatat aplikasi sebelum setiap request. Bukan angka billing resmi provider dan belum mencakup penggunaan API key dari aplikasi lain.</p>
+      </div>
+    </section>
 
     <section class="coverage-panel" aria-label="Cakupan data pasar">
       <div class="coverage-heading">
@@ -338,6 +371,12 @@ onMounted(() => load(0))
 </template>
 
 <style scoped>
+.quota-panel{margin:0 0 16px;padding:13px 15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.quota-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.quota-panel-heading h2{margin:0 0 3px;font-size:.9rem}.quota-panel-heading p{margin:0;color:var(--muted);font-size:.7rem}
+.quota-local-label{padding:4px 7px;border-radius:6px;background:var(--app-bg);border:1px solid var(--line);color:var(--muted);font-size:.64rem}
+.quota-content{margin-top:10px}.quota-numbers{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.quota-numbers strong{font-size:1.05rem;font-variant-numeric:tabular-nums}.quota-numbers strong small{font-size:.72rem;color:var(--muted);font-weight:500}.quota-numbers>span{font-size:.72rem;color:var(--muted)}
+.quota-track{height:7px;margin-top:8px;border-radius:99px;overflow:hidden;background:var(--app-bg)}.quota-track span{display:block;height:100%;border-radius:inherit;background:var(--blue);transition:width .2s ease}
+.quota-disclaimer{margin:7px 0 0;color:var(--muted);font-size:.64rem;line-height:1.45}
 .coverage-panel{margin:0 0 16px;padding:15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .coverage-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
 .coverage-heading h2{margin:0 0 4px;font-size:.95rem}.coverage-heading p,.coverage-heading>span{margin:0;color:var(--muted);font-size:.72rem}
