@@ -1,9 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
-import { getMarketSignals } from '../services/intelligence'
+import { getMarketCoverage, getMarketSignals } from '../services/intelligence'
 
 const rows = ref([])
+const coverage = ref(null)
+const coverageState = ref('loading')
+const coverageError = ref('')
 const state = ref('loading')
 const error = ref('')
 const selectedSignal = ref('')
@@ -36,19 +39,35 @@ function signalLabel(value) {
 async function load(nextOffset = 0) {
   state.value = 'loading'
   error.value = ''
-  try {
-    const result = await getMarketSignals({
+  coverageError.value = ''
+  const [signalsResult, coverageResult] = await Promise.allSettled([
+    getMarketSignals({
       signal_date: selectedDate.value,
       signal: selectedSignal.value,
-    }, nextOffset)
+    }, nextOffset),
+    getMarketCoverage(selectedDate.value),
+  ])
+
+  if (signalsResult.status === 'fulfilled') {
+    const result = signalsResult.value
     rows.value = Array.isArray(result.data) ? result.data : []
     offset.value = nextOffset
     hasMore.value = Boolean(result.meta?.has_more)
     refreshedAt.value = new Date()
     state.value = 'ready'
-  } catch (err) {
+  } else {
+    const err = signalsResult.reason
     error.value = err.message || 'Market Intelligence tidak dapat dimuat.'
     state.value = err.status === 403 ? 'denied' : 'error'
+  }
+
+  if (coverageResult.status === 'fulfilled') {
+    coverage.value = coverageResult.value.data || null
+    coverageState.value = 'ready'
+  } else {
+    coverage.value = null
+    coverageError.value = coverageResult.reason?.message || 'Cakupan data belum dapat dimuat.'
+    coverageState.value = 'error'
   }
 }
 function clearFilters() {
@@ -81,6 +100,37 @@ onMounted(() => load(0))
       <span>Publikasi <strong>Night · WIB</strong></span>
       <span class="config-note">Sinyal bukan perintah transaksi.</span>
     </div>
+
+    <section class="coverage-panel" aria-label="Cakupan data pasar">
+      <div class="coverage-heading">
+        <div><h2>Cakupan universe emiten</h2><p>Jumlah berdasarkan master emiten dan data yang benar-benar tersimpan.</p></div>
+        <span v-if="coverage?.signal_date">Snapshot {{ formatDate(coverage.signal_date) }}</span>
+      </div>
+      <p v-if="coverageState === 'loading'" class="coverage-state">Memuat cakupan data...</p>
+      <p v-else-if="coverageState === 'error'" class="coverage-state" role="status">{{ coverageError }}</p>
+      <template v-else-if="coverage">
+        <div class="coverage-metrics">
+          <article><span>Universe aktif</span><strong>{{ formatNumber(coverage.universe_total) }}</strong><small>Emiten pada master CSV</small></article>
+          <article><span>Data harga tersedia</span><strong>{{ formatNumber(coverage.price_covered_symbols) }}</strong><small>{{ formatNumber(coverage.price_missing_symbols) }} belum memiliki harga tersimpan</small></article>
+          <article><span>Sudah diproses</span><strong>{{ formatNumber(coverage.signal_covered_symbols) }}</strong><small>{{ formatNumber(coverage.signal_missing_symbols) }} belum memiliki hasil sinyal</small></article>
+          <article><span>Sinyal teknikal</span><strong>{{ formatNumber(coverage.valid_signal_symbols) }}</strong><small>BUY, HOLD, atau SELL dengan data valid</small></article>
+          <article><span>NO SIGNAL</span><strong>{{ formatNumber(coverage.no_signal_symbols) }}</strong><small>Prasyarat data belum terpenuhi</small></article>
+        </div>
+        <div v-if="coverage.sources?.length" class="coverage-sources">
+          <h3>Cakupan per sumber harga</h3>
+          <div class="coverage-source-table">
+            <table>
+              <thead><tr><th>Sumber</th><th>Emiten dengan harga</th><th>Tanggal pasar terbaru</th><th>Impor terakhir</th></tr></thead>
+              <tbody><tr v-for="source in coverage.sources" :key="source.source">
+                <td>{{ source.source }}</td><td>{{ formatNumber(source.covered_symbols) }}</td>
+                <td>{{ formatDate(source.latest_market_date) }}</td><td>{{ formatDate(source.latest_fetched_at) }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+        </div>
+        <p class="coverage-note">Cakupan mengikuti isi master emiten yang diimpor. Angka ini bukan bukti bahwa master CSV sudah identik dengan seluruh daftar resmi IDX. Harga yang tidak tersedia tidak diisi atau diperkirakan.</p>
+      </template>
+    </section>
 
     <section v-if="state === 'loading' && !rows.length" class="intelligence-state" aria-live="polite">
       <span class="intelligence-spinner" aria-hidden="true"></span>
@@ -124,13 +174,13 @@ onMounted(() => load(0))
         </div>
         <div v-else class="intelligence-table-wrap">
           <table>
-            <thead><tr><th>Saham</th><th>Sinyal</th><th>Skor</th><th>Confidence</th><th>Tanggal data</th><th>Sumber</th><th>Alasan utama</th></tr></thead>
+            <thead><tr><th>Saham</th><th>Sinyal</th><th>Skor</th><th>Probabilitas / confidence</th><th>Tanggal data</th><th>Sumber</th><th>Alasan utama</th></tr></thead>
             <tbody>
               <tr v-for="item in rows" :key="`${item.symbol}-${item.source}`">
                 <td class="ticker-cell">{{ item.symbol }}</td>
                 <td><span class="signal-badge" :class="`signal-${item.signal.toLowerCase().replace(' ', '-')}`">{{ signalLabel(item.signal) }}</span></td>
                 <td class="number-cell">{{ formatNumber(item.score) }}</td>
-                <td class="number-cell">{{ item.confidence == null ? '—' : formatNumber(item.confidence) + '%' }}</td>
+                <td class="number-cell">{{ item.confidence == null ? 'Belum dikalibrasi' : formatNumber(item.confidence) + '%' }}</td>
                 <td>{{ formatDate(item.market_date) }}</td>
                 <td><span class="source-label">{{ item.source }}</span></td>
                 <td class="reason-cell">
@@ -163,6 +213,18 @@ onMounted(() => load(0))
 </template>
 
 <style scoped>
+.coverage-panel{margin:0 0 16px;padding:15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.coverage-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.coverage-heading h2{margin:0 0 4px;font-size:.95rem}.coverage-heading p,.coverage-heading>span{margin:0;color:var(--muted);font-size:.72rem}
+.coverage-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.coverage-metrics article{min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--app-bg)}
+.coverage-metrics span,.coverage-metrics small{display:block;color:var(--muted);font-size:.67rem;line-height:1.4}
+.coverage-metrics strong{display:block;margin:5px 0;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.coverage-sources{margin-top:13px}.coverage-sources h3{margin:0 0 7px;font-size:.78rem}
+.coverage-source-table{overflow-x:auto}.coverage-source-table table{width:100%;border-collapse:collapse;text-align:left;font-size:.7rem}
+.coverage-source-table th,.coverage-source-table td{padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}
+.coverage-source-table th{color:var(--muted);font-size:.65rem}
+.coverage-note,.coverage-state{margin:10px 0 0;color:var(--muted);font-size:.68rem;line-height:1.5}
 .intelligence-page{max-width:1440px;margin:0 auto;padding:clamp(18px,2.2vw,30px);color:var(--ink)}
 .intelligence-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:18px}
 .intelligence-heading h1{font-size:clamp(1.55rem,2.2vw,2rem);letter-spacing:-.045em;margin:5px 0 7px}
@@ -209,6 +271,6 @@ onMounted(() => load(0))
 .intelligence-pagination{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.72rem}.intelligence-pagination div{display:flex;gap:8px}.intelligence-pagination button{padding:6px 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:.72rem;text-decoration:none}.intelligence-pagination button:disabled{opacity:.4;cursor:not-allowed}.intelligence-disclaimer{margin:12px 2px 0;color:var(--muted);font-size:.7rem;line-height:1.5}
 .intelligence-spinner{width:22px;height:22px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:900px){.intelligence-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.intelligence-page{padding:14px}.intelligence-heading{gap:10px}.intelligence-heading h1{font-size:1.45rem}.intelligence-intro{font-size:.78rem}.intelligence-refresh{padding:8px 10px;font-size:.72rem}.intelligence-config{gap:7px;padding:9px;font-size:.7rem}.config-note{width:100%;margin-left:14px}.intelligence-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.intelligence-kpis article{padding:10px}.intelligence-kpis strong{font-size:1.3rem}.intelligence-panel-head{align-items:flex-start;padding:14px}.intelligence-filters{padding:0 14px 12px}.intelligence-filters label{flex:1;min-width:130px}.intelligence-filters input,.intelligence-filters select{min-width:0;width:100%}.intelligence-table-wrap table{min-width:850px}}
+@media(max-width:900px){.intelligence-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.coverage-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.intelligence-page{padding:14px}.coverage-panel{padding:11px}.coverage-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.coverage-heading{flex-direction:column;gap:4px}.intelligence-heading{gap:10px}.intelligence-heading h1{font-size:1.45rem}.intelligence-intro{font-size:.78rem}.intelligence-refresh{padding:8px 10px;font-size:.72rem}.intelligence-config{gap:7px;padding:9px;font-size:.7rem}.config-note{width:100%;margin-left:14px}.intelligence-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.intelligence-kpis article{padding:10px}.intelligence-kpis strong{font-size:1.3rem}.intelligence-panel-head{align-items:flex-start;padding:14px}.intelligence-filters{padding:0 14px 12px}.intelligence-filters label{flex:1;min-width:130px}.intelligence-filters input,.intelligence-filters select{min-width:0;width:100%}.intelligence-table-wrap table{min-width:850px}}
 </style>
