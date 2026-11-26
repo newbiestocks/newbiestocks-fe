@@ -19,6 +19,11 @@ const busy = ref(false)
 watch(() => props.defaultSource, value => {
   if (value && !source.value) source.value = value
 })
+watch(() => [props.accountId, props.positions.map(position => position.symbol).join(',')], () => {
+  if (!props.positions.some(position => position.symbol === symbol.value)) {
+    symbol.value = props.positions[0]?.symbol ?? ''
+  }
+}, { immediate: true })
 watch(() => [props.accountId, symbol.value], async ([accountId, selected]) => {
   data.value = null
   peakPrice.value = ''
@@ -43,13 +48,12 @@ async function save() {
   busy.value = true
   error.value = ''
   try {
-    data.value = await positionTrailing.update(props.kind, props.accountId, symbol.value, {
+    await positionTrailing.update(props.kind, props.accountId, symbol.value, {
       source: source.value.trim(),
       peak_price: String(peakPrice.value),
     })
-    peakPrice.value = data.value.peak_price
-    const refreshed = await positionTrailing.read(props.kind, props.accountId, symbol.value)
-    data.value = refreshed
+    data.value = await positionTrailing.read(props.kind, props.accountId, symbol.value)
+    peakPrice.value = data.value?.state?.peak_price ?? peakPrice.value
     state.value = 'ready'
   } catch (err) {
     error.value = err.message
