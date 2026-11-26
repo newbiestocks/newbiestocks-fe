@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { compareMarketSources, getMarketSources } from '../services/market'
 import { useSessionStore } from '../stores/session'
 
@@ -67,7 +68,6 @@ function time(value) {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta',
   }).format(parsed) + ' WIB'
 }
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 
 <template>
