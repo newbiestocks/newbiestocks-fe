@@ -13,6 +13,21 @@ export async function getMarketSignals(filters = {}, offset = 0) {
   return response.json()
 }
 
+// Market breadth and sector participation from the selected stored price source.
+export async function getMarketRegime(signalDate = '', source = 'api.co.id') {
+  const params = new URLSearchParams({ source })
+  if (signalDate) params.set('signal_date', signalDate)
+  const response = await fetch(`/api/v1/market-intelligence/market-regime?${params}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Kondisi pasar tidak dapat dimuat')
+    error.status = response.status
+    throw error
+  }
+  return response.json()
+}
+
+
 // Coverage is factual metadata from the stored issuer universe and ingestion records.
 export async function getMarketCoverage(signalDate = '') {
   const params = new URLSearchParams()
