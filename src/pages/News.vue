@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import BaseSelect from '../components/BaseSelect.vue'
 import { getNews } from '../services/news'
 
 const rows = ref([])
@@ -71,7 +72,6 @@ function statusLabel(value) {
   return 'Sinkronisasi berjalan'
 }
 onMounted(() => load(0))
-import BaseSelect from '../components/BaseSelect.vue'
 </script>
 
 <template>
