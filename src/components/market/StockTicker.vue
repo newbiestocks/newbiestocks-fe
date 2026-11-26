@@ -49,7 +49,7 @@ function change(value) {
           <span class="ticker-change" :class="item.changePct > 0 ? 'positive' : item.changePct < 0 ? 'negative' : 'neutral'">
             {{ change(item.changePct) }}
           </span>
-          <svg v-if="item.points?.length" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" :aria-label="`Grafik historis ${item.symbol}">
+          <svg v-if="item.points?.length" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" :aria-label="`Grafik historis ${item.symbol}`">
             <polyline :points="linePoints(item.points)" fill="none" :class="item.changePct < 0 ? 'line-down' : 'line-up'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
           </svg>
           <span v-else class="ticker-no-chart">Belum ada grafik</span>
