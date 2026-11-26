@@ -6,18 +6,23 @@ Dokumen ini mencatat modul yang ditambahkan pada frontend dan batas integrasi ba
 |---|---|---|---|
 | Watchlist | `/watchlist` | `GET/POST/DELETE /api/v1/favorites` | Terhubung; backend mensyaratkan `favorite.manage`. |
 | Trade Plan | `/trade-plan` | `GET /api/v1/market/sources`, `POST /api/v1/stocks/{symbol}/trading-plan` | Terhubung ke perhitungan ATR backend; tidak mengirim order. |
-| Trading Journal | `/journal` | `GET /api/v1/portfolios`, `GET /api/v1/portfolios/{id}/transactions` | Tampilan riwayat ledger manual; bukan jurnal naratif/emosi transaksi. |
-| Dividen & Pendapatan | `/dividends` | `GET /api/v1/portfolios/{id}/cash-entries` | Menampilkan entri DIVIDEND yang dicatat manual beserta referensi bukti. Bukan estimasi dividen emiten. |
+| Trading Journal | `/journal` | `GET /api/v1/portfolios/{id}/journal`, `PUT/DELETE /api/v1/portfolios/{id}/transactions/{transaction_id}/journal` | Riwayat transaksi plus catatan thesis, setup, eksekusi, emosi, pelajaran, dan tag yang tersimpan per transaksi. |
+| Dividen & Pendapatan | `/dividends` | `GET /api/v1/portfolios/{id}/cash-entries`, `GET /api/v1/calendar` | Rekap dividen tunai manual dan peristiwa dividen dari kalender impor, dengan provenance. Bukan proyeksi atau feed dividen lengkap. |
 | Alert & Notifikasi | `/notifications` | `/api/v1/notifications`, `/api/v1/notification-settings` | Riwayat dan pengaturan notifikasi dalam aplikasi; backend mensyaratkan `notification.manage`. |
-| Corporate Action | `/corporate-actions` | Belum tersedia endpoint/ingestion aksi korporasi terstruktur | Halaman informasi batasan saja; tidak mengarang jadwal, cum/ex date, atau nilai. |
+| Corporate Action | `/corporate-actions` | `GET /api/v1/calendar` | Menampilkan subset peristiwa kalender impor yang cocok dengan kata kunci aksi korporasi, kategori, rentang tanggal, dan tautan provenance; bukan feed aksi korporasi lengkap. |
+
+## Integritas tampilan dan batasan data
+
+- Dashboard menolak nilai string yang berisi marker konflik Git pada preview pasar/sinyal. Nilai numerik atau tanggal yang tidak valid ditampilkan sebagai tanda pisah, bukan teks mentah; status waktu impor juga divalidasi sebelum diformat.
+- Corporate Action dan kalender dividen membaca kalender yang sudah diimpor. Kategori di halaman Corporate Action adalah klasifikasi kata kunci judul, bukan feed BEI terstruktur; sumber dan waktu impor tetap ditampilkan.
 
 ## Batasan dan pekerjaan lanjutan
 
 - Hak akses tetap diverifikasi backend. Menu frontend bukan kontrol keamanan.
 - Endpoint notifikasi dan favorites memiliki permission khusus; pengguna tanpa permission akan menerima 403 dari backend.
-- Corporate Action memerlukan sumber resmi/berizin, provenance, skema event terstruktur (jenis aksi, issuer, announcement date, cum/ex/record/payment dates, ratio/cash value), importer tervalidasi, serta endpoint dengan user/market authorization. Belum ada provider atau data yang diaktifkan.
-- Trading Journal saat ini adalah pembacaan transaksi ledger. Catatan alasan entry/exit, screenshot, tag setup, dan evaluasi belum didukung schema/backend.
-- Dividen yang tampil hanya mutasi DIVIDEND manual di portofolio.
+- Corporate Action menggunakan data kalender yang sudah diimpor dan mempertahankan source/source_url/fetched_at. Klasifikasi frontend berbasis kata kunci hanya untuk penemuan; bukan skema event resmi lengkap. Cum/ex/record/payment dates, rasio, dan nilai hanya boleh ditampilkan setelah tersedia dari feed BEI terstruktur yang tervalidasi.
+- Trading Journal menyimpan catatan teks dan tag per transaksi. Upload screenshot/lampiran belum didukung.
+- Dividen menampilkan mutasi DIVIDEND manual serta peristiwa kalender yang cocok dengan kata kunci dividen; kalender tetap terbatas pada data yang sudah diimpor.
 - Tidak ada real broker execution, provider berbayar, atau perubahan database pada pekerjaan frontend ini.
 
 ## Validasi

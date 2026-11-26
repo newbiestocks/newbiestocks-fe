@@ -8,12 +8,18 @@ async function load() {
   try { status.value = await getDataStatus(); state.value = 'ready' }
   catch (err) { error.value = err.message; state.value = err.status === 403 ? 'denied' : 'error' }
 }
-function time(value) { return value ? new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(value)) + ' WIB' : 'Belum ada data' }
+function time(value) {
+  if (!value) return 'Belum ada data'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(date) + ' WIB'
+}
 function providerStatus(value) {
   if (value === 'ok') return 'Berhasil'
   if (value === 'failed') return 'Gagal'
   if (value === 'running') return 'Sedang berjalan'
-  return value || 'Belum pernah'
+  if (typeof value === 'string' && /<<<<<<<|=======|>>>>>>>/.test(value)) return 'Status tidak valid'
+  if (value === null || value === undefined || value === '') return 'Belum pernah'
+  return 'Status tidak valid'
 }
 onMounted(load)
 </script>

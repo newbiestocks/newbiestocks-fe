@@ -37,12 +37,19 @@ const rankedSignals = computed(() => [...signals.value]
 function formatNumber(value) {
   if (value === null || value === undefined || value === '') return '—'
   const number = Number(value)
-  return Number.isFinite(number) ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(number) : value
+  return Number.isFinite(number) ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(number) : '—'
+}
+function hasConflictArtifact(value) {
+  return typeof value === 'string' && ['<<<<<<<', '=======', '>>>>>>>', '|||||||'].some(marker => value.includes(marker))
+}
+function validSignal(item) {
+  const values = [item.symbol, item.signal, item.source, ...(item.rationale || []), ...(item.risk_notes || [])]
+  return values.every(value => !hasConflictArtifact(value))
 }
 function formatDate(value) {
   if (!value) return '—'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(date)
+  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(date)
 }
 function signalClass(value) {
   return String(value || 'NO SIGNAL').toLowerCase().replaceAll(' ', '-')
@@ -95,7 +102,7 @@ async function loadDashboard() {
   ])
   if (profile.status === 'rejected') profileError.value = profile.reason?.message || 'Profil akun tidak dapat dimuat.'
   if (market.status === 'fulfilled') {
-    marketRows.value = Array.isArray(market.value) ? market.value : []
+    marketRows.value = Array.isArray(market.value) ? market.value.filter(item => !Object.values(item || {}).some(hasConflictArtifact)) : []
     const first = marketRows.value[0]
     await Promise.all([loadTickerCharts(marketRows.value), first ? loadChart(first) : Promise.resolve()])
     if (!first) { chartRows.value = []; chartState.value = 'empty' }
@@ -106,7 +113,7 @@ async function loadDashboard() {
   }
   if (intelligence.status === 'fulfilled') {
     const payload = intelligence.value
-    signals.value = Array.isArray(payload.data) ? payload.data : []
+    signals.value = Array.isArray(payload.data) ? payload.data.filter(validSignal) : []
   } else {
     signals.value = []
     signalError.value = intelligence.reason?.message || 'Sinyal Market Intelligence tidak dapat dimuat.'
