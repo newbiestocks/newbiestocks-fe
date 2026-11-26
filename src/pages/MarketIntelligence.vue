@@ -110,7 +110,7 @@ onMounted(() => load(0))
     <section class="coverage-panel" aria-label="Cakupan data pasar">
       <div class="coverage-heading">
         <div><h2>Cakupan universe emiten</h2><p>Jumlah berdasarkan master emiten dan data yang benar-benar tersimpan.</p></div>
-        <span v-if="coverage?.signal_date">Snapshot {{ formatDate(coverage.signal_date) }}</span>
+        <span v-if="coverage?.signal_date">Snapshot {{ formatDate(coverage.signal_date) }} · Master {{ formatDateTime(coverage.universe_imported_at) }}</span>
       </div>
       <p v-if="coverageState === 'loading'" class="coverage-state">Memuat cakupan data...</p>
       <p v-else-if="coverageState === 'error'" class="coverage-state" role="status">{{ coverageError }}</p>
