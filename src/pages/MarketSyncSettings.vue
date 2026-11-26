@@ -49,6 +49,50 @@ async function load() {
 }
 
 async function save() {
+  error.value = ''
+  const integerRules = [
+    ['max_symbols', 0, 2000, 'Jumlah emiten per proses'],
+    ['max_pages', 1, 20, 'Halaman data per emiten'],
+    ['retries', 0, 10, 'Jumlah retry'],
+    ['symbol_timeout_seconds', 30, 7200, 'Timeout per emiten'],
+    ['health_max_age_minutes', 60, 10080, 'Batas umur laporan'],
+  ]
+  for (const [key, min, max, label] of integerRules) {
+    const value = Number(form[key])
+    if (!Number.isInteger(value) || value < min || value > max) {
+      error.value = `${label} harus bilangan bulat antara ${min} dan ${max}.`
+      return
+    }
+  }
+  for (const [key, min, max, label] of [
+    ['retry_delay_seconds', 0, 3600, 'Jeda retry'],
+    ['pause_seconds', 0, 300, 'Jeda antar-emiten'],
+  ]) {
+    const value = Number(form[key])
+    if (!Number.isFinite(value) || value < min || value > max) {
+      error.value = `${label} harus antara ${min} dan ${max} detik.`
+      return
+    }
+  }
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.schedule_time)) {
+    error.value = 'Jam update harus menggunakan format HH:MM.'
+    return
+  }
+  if (form.expected_symbol_count !== '' && form.expected_symbol_count != null) {
+    const count = Number(form.expected_symbol_count)
+    if (!Number.isInteger(count) || count < 1 || count > 2000) {
+      error.value = 'Jumlah emiten yang diharapkan harus bilangan bulat 1–2000.'
+      return
+    }
+  }
+  if (form.enabled && form.provider === 'api.co.id' && !form.api_co_id_enabled) {
+    error.value = 'Aktifkan persetujuan API.co.id sebelum mengaktifkan sinkronisasi.'
+    return
+  }
+  if (form.enabled && form.provider === 'yahoo.finance' && !form.yahoo_enabled) {
+    error.value = 'Aktifkan persetujuan Yahoo Finance sebelum mengaktifkan sinkronisasi.'
+    return
+  }
   saving.value = true
   error.value = ''
   message.value = ''
@@ -88,10 +132,14 @@ async function save() {
 </script>
 
 <template>
-  <section>
-    <p class="eyebrow">ADMINISTRASI SISTEM</p>
-    <h1>Pengaturan Sinkronisasi Pasar</h1>
-    <p class="intro">Atur jadwal dan perilaku sinkronisasi tanpa mengubah kode atau membangun ulang aplikasi. Konfigurasi disimpan di database dan dibaca scheduler setiap lima menit.</p>
+  <section class="market-sync-settings-page">
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">ADMINISTRASI SISTEM</p>
+        <h1>Pengaturan Sinkronisasi Pasar</h1>
+        <p class="intro">Atur jadwal dan perilaku sinkronisasi tanpa mengubah kode atau membangun ulang aplikasi. Konfigurasi disimpan di database dan dibaca scheduler setiap lima menit.</p>
+      </div>
+    </header>
 
     <section class="panel">
       <h2>Jadwal dan sumber data</h2>
@@ -166,8 +214,8 @@ async function save() {
       <p v-else>Belum ada eksekusi terjadwal yang tercatat.</p>
       <p v-if="updatedAt">Terakhir diubah: {{ updatedAt }}</p>
       <p v-if="loading">Memuat konfigurasi...</p>
-      <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
-      <p v-if="message" class="success-message" role="status">{{ message }}</p>
+      <p v-if="error" class="auth-error" role="alert" aria-live="assertive">{{ error }}</p>
+      <p v-if="message" class="success-message" role="status" aria-live="polite">{{ message }}</p>
       <div class="form-grid">
         <button class="action" type="button" :disabled="loading || saving" @click="save">{{ saving ? 'Menyimpan...' : 'Simpan Konfigurasi' }}</button>
         <button type="button" :disabled="loading || saving" @click="load">Muat Ulang</button>
