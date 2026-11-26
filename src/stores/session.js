@@ -1,12 +1,19 @@
-// Store sesi: profil, permission, dan tema diambil sekali lalu dibagi ke seluruh aplikasi.
-// Data tetap berasal dari backend; store ini hanya cache tampilan, bukan kontrol keamanan.
+// Store sesi: profil, permission, dan preferensi akun dibagi ke seluruh aplikasi.
 import { defineStore } from 'pinia'
 import { auth } from '../services/auth'
 import { settings } from '../services/settings'
 
 const THEME_KEY = 'newbiestocks-theme'
-const RECHECK_MS = 60_000 // Sesi diperiksa ulang ke backend paling cepat tiap 60 detik saat berpindah halaman.
+const RECHECK_MS = 60_000
 const systemTheme = () => (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+const DEFAULT_MARKET_PROVIDER_PREFERENCES = {
+  primary_provider: 'bei_delayed',
+  api_co_id_enabled: false,
+  api_co_id_mode: 'candidate',
+  api_co_id_verify: true,
+  api_co_id_auto: true,
+  api_co_id_max_candidates: 20,
+}
 
 export const useSessionStore = defineStore('session', {
   state: () => ({
@@ -17,17 +24,16 @@ export const useSessionStore = defineStore('session', {
     themeBusy: false,
     themeError: '',
     sourcePreferences: { price_source: null, fundamental_source: null },
+    marketProviderPreferences: { ...DEFAULT_MARKET_PROVIDER_PREFERENCES },
   }),
   getters: {
     can: state => permission => !!state.profile?.permissions?.includes(permission),
   },
   actions: {
-    // Pasang tema ke dokumen; dipanggil sebelum mount agar tidak berkedip.
     applyTheme() {
       document.documentElement.dataset.theme = this.theme
       localStorage.setItem(THEME_KEY, this.theme)
     },
-    // Guard router: pastikan sesi masih sah. Melempar error (status 401) bila tidak.
     async verify() {
       if (this.checkedAt && Date.now() - this.checkedAt < RECHECK_MS) return
       await auth.me()
@@ -38,7 +44,6 @@ export const useSessionStore = defineStore('session', {
       this.profile = await auth.profile()
       return this.profile
     },
-    // Tema akun disimpan di backend sehingga ikut berpindah antar perangkat.
     async loadTheme() {
       if (this.themeLoaded) return
       this.themeError = ''
@@ -48,6 +53,10 @@ export const useSessionStore = defineStore('session', {
         this.sourcePreferences = {
           price_source: saved.price_source || null,
           fundamental_source: saved.fundamental_source || null,
+        }
+        this.marketProviderPreferences = {
+          ...DEFAULT_MARKET_PROVIDER_PREFERENCES,
+          ...Object.fromEntries(Object.keys(DEFAULT_MARKET_PROVIDER_PREFERENCES).map(key => [key, saved[key] ?? DEFAULT_MARKET_PROVIDER_PREFERENCES[key]])),
         }
         this.themeLoaded = true
       } catch (err) { this.themeError = err.message }
@@ -60,6 +69,14 @@ export const useSessionStore = defineStore('session', {
       }
       return this.sourcePreferences
     },
+    async saveMarketProviderPreferences(preferences) {
+      const saved = await settings.setSourcePreferences(preferences)
+      this.marketProviderPreferences = {
+        ...DEFAULT_MARKET_PROVIDER_PREFERENCES,
+        ...Object.fromEntries(Object.keys(DEFAULT_MARKET_PROVIDER_PREFERENCES).map(key => [key, saved[key] ?? DEFAULT_MARKET_PROVIDER_PREFERENCES[key]])),
+      }
+      return this.marketProviderPreferences
+    },
     async toggleTheme() {
       const next = this.theme === 'dark' ? 'light' : 'dark'
       this.themeBusy = true; this.themeError = ''
@@ -67,10 +84,10 @@ export const useSessionStore = defineStore('session', {
       catch (err) { this.themeError = err.message }
       finally { this.themeBusy = false }
     },
-    // Dipanggil saat login/logout agar data akun sebelumnya tidak terbawa ke akun lain.
     clear() {
       this.profile = null; this.checkedAt = 0; this.themeLoaded = false; this.themeError = ''
       this.sourcePreferences = { price_source: null, fundamental_source: null }
+      this.marketProviderPreferences = { ...DEFAULT_MARKET_PROVIDER_PREFERENCES }
     },
   },
 })
