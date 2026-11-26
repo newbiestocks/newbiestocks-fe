@@ -133,7 +133,7 @@ onMounted(loadDashboard)
     <p v-if="state === 'loading'" class="dash-state">Memuat ringkasan pasar...</p>
     <div v-else class="dash-layout">
       <section class="dash-ticker-section">
-        <div class="dash-section-head"><div><h2>Market Movers</h2><p>Grafik mini dari histori harga tersimpan · pilih emiten untuk melihat grafik lebih besar</p></div><span class="dash-chip">{{ tickerItems.length }} emiten</span></div>
+        <div class="dash-section-head"><div><h2>Pergerakan Multi-Emiten</h2><p>Grafik mini dari histori harga tersimpan · pilih emiten untuk melihat grafik lebih besar</p></div><span class="dash-chip">{{ tickerItems.length }} emiten</span></div>
         <StockTicker :items="tickerItems" :active-symbol="selectedMarket?.symbol || ''" @select="loadChart" />
       </section>
       <section class="dash-market-card">
