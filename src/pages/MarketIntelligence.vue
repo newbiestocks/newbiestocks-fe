@@ -90,7 +90,7 @@ onMounted(() => load(0))
       <div>
         <p class="eyebrow">MARKET INTELLIGENCE</p>
         <h1>Analisis Pasar</h1>
-        <p class="intelligence-intro">Ringkasan sinyal harian saham BEI berdasarkan data yang lolos validasi sumber dan indikator.</p>
+        <p class="intelligence-intro">Ringkasan sinyal harian saham BEI dengan skor teknikal/fundamental dan komponen sentimen berita 7 hari terakhir jika tersedia.</p>
       </div>
       <button class="intelligence-refresh" type="button" :disabled="state === 'loading'" @click="load(0)">
         <span aria-hidden="true">↻</span> {{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}
@@ -159,9 +159,9 @@ onMounted(() => load(0))
     <template v-else>
       <section class="intelligence-kpis" aria-label="Ringkasan sinyal">
         <article><span>Hasil halaman ini</span><strong>{{ counts.total }}</strong><small>Simbol dan sumber</small></article>
-        <article class="kpi-buy"><span>BUY</span><strong>{{ counts.buy }}</strong><small>Konfirmasi teknikal positif</small></article>
-        <article class="kpi-hold"><span>HOLD</span><strong>{{ counts.hold }}</strong><small>Belum ada keunggulan jelas</small></article>
-        <article class="kpi-sell"><span>SELL</span><strong>{{ counts.sell }}</strong><small>Tekanan teknikal negatif</small></article>
+        <article class="kpi-buy"><span>BUY</span><strong>{{ counts.buy }}</strong><small>Skor gabungan dengan gerbang teknikal</small></article>
+        <article class="kpi-hold"><span>HOLD</span><strong>{{ counts.hold }}</strong><small>Belum ada keunggulan skor dan teknikal</small></article>
+        <article class="kpi-sell"><span>SELL</span><strong>{{ counts.sell }}</strong><small>Skor lemah dengan konfirmasi teknikal</small></article>
         <article class="kpi-none"><span>NO SIGNAL</span><strong>{{ counts.none }}</strong><small>Data belum memenuhi syarat</small></article>
       </section>
 
@@ -216,7 +216,7 @@ onMounted(() => load(0))
           </div>
         </footer>
       </section>
-      <p class="intelligence-disclaimer">Sinyal saat ini merupakan heuristik teknikal dengan konfirmasi fundamental opsional jika data tersedia. Berita, makro, likuiditas, aksi korporasi, dan kalender perdagangan resmi belum menjadi komponen skor. NO SIGNAL berarti prasyarat data belum terpenuhi, bukan rekomendasi untuk membeli atau menjual.</p>
+      <p class="intelligence-disclaimer">Sinyal saat ini merupakan heuristik: skor teknikal/fundamental digabung dengan komponen sentimen judul berita berbobot 10% jika berita relevan tersedia. Tanpa berita, komponen tersebut tidak diimputasi. Sentimen bukan ML, analisis isi penuh, atau verifikasi fakta. Kondisi indeks/makro, likuiditas, aksi korporasi, dan kalender perdagangan resmi belum menjadi komponen skor. NO SIGNAL berarti prasyarat data belum terpenuhi, bukan rekomendasi untuk membeli atau menjual.</p>
     </template>
   </section>
 </template>
