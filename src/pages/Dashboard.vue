@@ -96,8 +96,8 @@ async function loadDashboard() {
   if (market.status === 'fulfilled') {
     marketRows.value = Array.isArray(market.value) ? market.value : []
     const first = marketRows.value[0]
-    if (first) await loadChart(first)
-    else { chartRows.value = []; chartState.value = 'empty' }
+    await Promise.all([loadTickerCharts(marketRows.value), first ? loadChart(first) : Promise.resolve()])
+    if (!first) { chartRows.value = []; chartState.value = 'empty' }
   } else {
     marketRows.value = []
     marketError.value = market.reason?.message || 'Data pasar historis tidak dapat dimuat.'
@@ -132,6 +132,10 @@ onMounted(loadDashboard)
 
     <p v-if="state === 'loading'" class="dash-state">Memuat ringkasan pasar...</p>
     <div v-else class="dash-layout">
+      <section class="dash-ticker-section">
+        <div class="dash-section-head"><div><h2>Market Movers</h2><p>Grafik mini dari histori harga tersimpan · pilih emiten untuk melihat grafik lebih besar</p></div><span class="dash-chip">{{ tickerItems.length }} emiten</span></div>
+        <StockTicker :items="tickerItems" :active-symbol="selectedMarket?.symbol || ''" @select="loadChart" />
+      </section>
       <section class="dash-market-card">
         <div class="dash-section-head">
           <div><h2>Pergerakan harga tersimpan</h2><p>Grafik historis dari sumber data yang dipilih, bukan harga realtime.</p></div>
