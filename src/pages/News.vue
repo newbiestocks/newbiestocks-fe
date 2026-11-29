@@ -1,11 +1,34 @@
 <script setup>
+import GlobalNotification from '../components/GlobalNotification.vue'
+import { invalidatePage } from '../shared/pageCache'
+import { notify } from '../shared/notifications'
 import { computed, onMounted, ref } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
-import { getNews } from '../services/news'
+import { getNews, syncNews } from '../services/news'
+import { summarizeNewsProviders } from '../shared/newsStatus'
+import { useSessionStore } from '../stores/session'
+const session = useSessionStore()
+const syncing = ref(false)
+async function fetchLatestNews() {
+  if (syncing.value) return
+  syncing.value = true
+  try {
+    const result = await syncNews()
+    invalidatePage('/news')
+    resetFilters()
+    await load(0)
+    const message = `${result.inserted} berita baru disimpan. ${result.successful_sources} sumber berhasil.${result.failed_sources ? ` ${result.failed_sources} sumber gagal.` : ''}`
+    notify(result.failed_sources ? 'warning' : 'success', result.failed_sources ? 'Sebagian berita berhasil diambil' : 'Berita berhasil diperbarui', message)
+  } catch (err) {
+    notify([409, 429].includes(err.status) ? 'warning' : 'error', 'Berita belum dapat diambil', err.message || 'Coba lagi beberapa saat.')
+  } finally { syncing.value = false }
+}
 
+const status = ref(null), providerStatuses = ref([])
+const providerSummary = computed(() => summarizeNewsProviders(providerStatuses.value, status.value))
+const sourceCount = computed(() => new Set(rows.value.map(item => item.publisher).filter(Boolean)).size)
+const languageCount = computed(() => new Set(rows.value.map(item => item.language).filter(Boolean)).size)
 const rows = ref([])
-const status = ref(null)
-const providerStatuses = ref([])
 const offset = ref(0)
 const state = ref('loading')
 const error = ref('')
@@ -32,8 +55,6 @@ const filteredRows = computed(() => {
       && (!issuerFilter.value || (item.issuer_tags || []).some(tag => tag.symbol === issuerFilter.value))
   })
 })
-const sourceCount = computed(() => new Set(rows.value.map(item => item.publisher).filter(Boolean)).size)
-const languageCount = computed(() => new Set(rows.value.map(item => item.language).filter(Boolean)).size)
 
 async function load(nextOffset = offset.value) {
   state.value = 'loading'
@@ -74,87 +95,55 @@ function safeLink(value) {
     return ''
   }
 }
-function statusLabel(value) {
-  if (!value) return 'Belum pernah sinkron'
-  if (value.status === 'ok') return 'Sinkronisasi berhasil'
-  if (value.status === 'failed') return 'Sinkronisasi terakhir gagal'
-  return 'Sinkronisasi berjalan'
-}
 onMounted(() => load(0))
+function refreshNews() { invalidatePage('/news'); return load(offset.value) }
 </script>
 
 <template>
-  <section class="news-page">
+  <section class="news-page market-data-page min-w-0 w-full max-w-[1440px] m-[0_auto]">
     <header class="news-heading">
       <div>
         <p class="eyebrow">MARKET INTELLIGENCE</p>
         <h1>Berita Pasar</h1>
         <p class="intro">Pantau berita yang terindeks dari sumber eksternal untuk membantu memahami konteks pergerakan pasar.</p>
       </div>
-      <button class="news-refresh" :disabled="state === 'loading'" @click="load(offset)">
-        <span aria-hidden="true">↻</span> {{ state === 'loading' ? 'Memuat...' : 'Muat ulang' }}
-      </button>
+      <div class="flex flex-wrap items-center gap-[8px]">
+      <BaseButton v-if="session.can('role.manage')" variant="primary" type="button" :disabled="syncing || state === 'loading'" @click="fetchLatestNews">{{ syncing ? 'Mengambil berita...' : 'Ambil berita terbaru' }}</BaseButton>
+      <BaseButton variant="primary" type="button" class="whitespace-nowrap" :disabled="syncing || state === 'loading'" @click="refreshNews">{{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}</BaseButton>
+      </div>
     </header>
+    <GlobalNotification />
 
-    <div class="news-source-note">
-      <span class="news-source-dot" aria-hidden="true"></span>
-      <span>Data berita berasal dari GDELT dan feed RSS/Atom publik yang dikonfigurasi. Waktu terindeks mengikuti timestamp sumber dan dapat berbeda dari waktu publikasi.</span>
-    </div>
-
-    <div v-if="providerStatuses.length" class="news-provider-status" aria-label="Status sinkronisasi sumber berita">
-      <span v-for="provider in providerStatuses" :key="provider.provider" class="news-provider-status-item" :class="`is-${provider.status}`">
-        <span class="news-provider-status-dot" aria-hidden="true"></span>
-        {{ provider.provider }} · {{ statusLabel(provider) }}
-      </span>
-    </div>
-
-    <section v-if="state === 'loading' && !rows.length" class="panel news-state" aria-live="polite">
+    <section v-if="state === 'loading' && !rows.length" class="panel news-state bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px] max-w-[none]" aria-live="polite">
       <span class="news-loader" aria-hidden="true"></span>
       <strong>Memuat berita pasar...</strong>
       <p>Mengambil artikel yang sudah tersimpan di server.</p>
     </section>
-    <section v-else-if="state === 'denied'" class="panel news-state" role="alert">
+    <section v-else-if="state === 'denied'" class="panel news-state bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px] max-w-[none]" role="alert">
       <strong>Akses berita tidak tersedia</strong>
       <p>Akun ini belum memiliki izin untuk melihat berita.</p>
     </section>
-    <section v-else-if="state === 'error' && !rows.length" class="panel news-state" role="alert">
+    <section v-else-if="state === 'error' && !rows.length" class="panel news-state bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px] max-w-[none]" role="alert">
       <strong>Berita gagal dimuat</strong>
       <p>{{ error }}</p>
-      <button class="news-refresh" @click="load(offset)">Coba lagi</button>
+      <BaseButton class="news-refresh" @click="load(offset)">Coba lagi</BaseButton>
     </section>
 
     <template v-else>
       <section class="news-kpis" aria-label="Ringkasan halaman berita">
-        <article class="news-kpi">
-          <span>Artikel di halaman ini</span>
-          <strong>{{ rows.length }}</strong>
-          <small>Data tersimpan</small>
-        </article>
-        <article class="news-kpi">
-          <span>Publisher terpantau</span>
-          <strong>{{ sourceCount }}</strong>
-          <small>Sumber pada halaman ini</small>
-        </article>
-        <article class="news-kpi">
-          <span>Bahasa terdeteksi</span>
-          <strong>{{ languageCount }}</strong>
-          <small>Bahasa pada halaman ini</small>
-        </article>
-        <article class="news-kpi news-kpi-status">
-          <span>Status provider</span>
-          <strong>{{ statusLabel(status) }}</strong>
-          <small>Terakhir berhasil: {{ status?.last_success ? formatTime(status.last_success) : 'Belum tersedia' }}</small>
-        </article>
+        <article class="news-kpi"><span>Artikel di halaman ini</span><strong>{{ rows.length }}</strong><small>Data tersimpan</small></article>
+        <article class="news-kpi"><span>Publisher terpantau</span><strong>{{ sourceCount }}</strong><small>Sumber pada halaman ini</small></article>
+        <article class="news-kpi"><span>Bahasa terdeteksi</span><strong>{{ languageCount }}</strong><small>Bahasa pada halaman ini</small></article>
+        <article class="news-kpi news-kpi-status"><span>Status provider</span><strong>{{ providerSummary.label }}</strong><small>Terakhir berhasil: {{ providerSummary.lastSuccess ? formatTime(providerSummary.lastSuccess) : 'Belum tersedia' }}</small></article>
       </section>
-
-      <section class="panel news-toolbar">
-        <div class="news-toolbar-title">
+      <section class="panel news-toolbar bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px]">
+        <div class="news-toolbar-title flex items-center justify-between gap-[12px]">
           <div><h2>Arus berita</h2><p>Telusuri judul, publisher, bahasa, atau negara sumber.</p></div>
-          <span class="news-count">{{ filteredRows.length }} / {{ rows.length }} artikel</span>
+          <span class="news-count p-[5px_9px] rounded-[99px] bg-(--accent-soft) text-(--blue) text-[.75rem] font-[700] whitespace-nowrap">{{ filteredRows.length }} / {{ rows.length }} artikel</span>
         </div>
         <div class="news-filters">
           <label class="news-search">Cari berita
-            <input v-model="keyword" type="search" placeholder="Contoh: bank, rupiah, BBCA..." autocomplete="off">
+            <BaseInput v-model="keyword" type="search" placeholder="Contoh: bank, rupiah, BBCA..." autocomplete="off" />
           </label>
           <label>Publisher
             <BaseSelect v-model="publisherFilter" :options="[{ value: '', label: 'Semua publisher' }, ...publishers.map(item => ({ value: item, label: item }))]" />
@@ -171,29 +160,29 @@ onMounted(() => load(0))
           <label>Emiten
             <BaseSelect v-model="issuerFilter" :options="[{ value: '', label: 'Semua emiten' }, ...issuers.map(item => ({ value: item, label: item }))]" />
           </label>
-          <button class="news-reset" :disabled="!keyword && !publisherFilter && !languageFilter && !countryFilter && !sentimentFilter && !issuerFilter" @click="resetFilters">Reset</button>
+          <BaseButton class="news-reset" :disabled="!keyword && !publisherFilter && !languageFilter && !countryFilter && !sentimentFilter && !issuerFilter" @click="resetFilters">Reset</BaseButton>
         </div>
-        <p v-if="state === 'error'" class="news-inline-error" role="alert">{{ error }}</p>
-        <div v-if="state === 'loading' && rows.length" class="news-loading-line">Memperbarui daftar berita...</div>
+        <p v-if="state === 'error'" class="news-inline-error text-(--error)! text-[.8rem]" role="alert">{{ error }}</p>
+        <div v-if="state === 'loading' && rows.length" class="news-loading-line p-[8px_0] text-(--muted) text-[.75rem]">Memperbarui daftar berita...</div>
         <div v-if="!filteredRows.length" class="news-empty">
           <strong>{{ rows.length ? 'Tidak ada berita yang cocok' : 'Belum ada berita tersimpan' }}</strong>
           <p>{{ rows.length ? 'Ubah kata kunci atau filter untuk melihat artikel lain pada halaman ini.' : 'Belum ada artikel yang berhasil disinkronkan. Coba lagi setelah proses sinkronisasi berjalan.' }}</p>
-          <button v-if="rows.length" class="news-reset" @click="resetFilters">Hapus filter</button>
+          <BaseButton v-if="rows.length" class="news-reset" @click="resetFilters">Hapus filter</BaseButton>
         </div>
-        <ol v-else class="news-feed">
+        <ol v-else class="news-feed [list-style:none] m-[12px_0_0] p-[0]">
           <li v-for="(item, index) in filteredRows" :key="item.id" class="news-item">
             <div class="news-item-index">{{ String(index + 1 + offset).padStart(2, '0') }}</div>
-            <div class="news-item-body">
-              <div class="news-item-meta">
-                <span class="news-publisher">{{ item.publisher || 'Publisher tidak diketahui' }}</span>
-                <span v-if="item.provider" class="news-chip">{{ item.provider }}</span>
-                <span v-if="item.language" class="news-chip">{{ item.language }}</span>
-                <span v-if="item.source_country" class="news-chip">{{ item.source_country }}</span>
-                <span v-if="item.sentiment" class="news-chip" :class="`news-sentiment-${item.sentiment}`">{{ { positive: 'Positif', neutral: 'Netral', negative: 'Negatif', mixed: 'Campuran' }[item.sentiment] || item.sentiment }} · {{ Number(item.sentiment_score || 0).toFixed(2) }}</span>
-                <span v-for="tag in (item.issuer_tags || [])" :key="tag.symbol" class="news-chip news-issuer-chip" :title="`${tag.issuer_name || tag.symbol}${tag.sector ? ` · ${tag.sector}` : ''}`">{{ tag.symbol }}<template v-if="tag.sector"> · {{ tag.sector }}</template></span>
+            <div class="news-item-body min-w-[0]">
+              <div class="news-item-meta flex items-center flex-wrap gap-[7px]">
+                <span class="news-publisher text-[.76rem] font-[750] text-(--ink)">{{ item.publisher || 'Publisher tidak diketahui' }}</span>
+                <span v-if="item.provider" class="news-chip p-[3px_8px] [border:1px_solid_var(--line)] rounded-[99px] text-(--muted) text-[.68rem]">{{ item.provider }}</span>
+                <span v-if="item.language" class="news-chip p-[3px_8px] [border:1px_solid_var(--line)] rounded-[99px] text-(--muted) text-[.68rem]">{{ item.language }}</span>
+                <span v-if="item.source_country" class="news-chip p-[3px_8px] [border:1px_solid_var(--line)] rounded-[99px] text-(--muted) text-[.68rem]">{{ item.source_country }}</span>
+                <span v-if="item.sentiment" class="news-chip p-[3px_8px] [border:1px_solid_var(--line)] rounded-[99px] text-(--muted) text-[.68rem]" :class="`news-sentiment-${item.sentiment}`">{{ { positive: 'Positif', neutral: 'Netral', negative: 'Negatif', mixed: 'Campuran' }[item.sentiment] || item.sentiment }} · {{ Number(item.sentiment_score || 0).toFixed(2) }}</span>
+                <span v-for="tag in (item.issuer_tags || [])" :key="tag.symbol" class="news-chip news-issuer-chip p-[3px_8px] [border:1px_solid_var(--line)] rounded-[99px] text-(--muted) text-[.68rem] [border-color:color-mix(in_srgb,var(--blue)_35%,var(--line))] text-(--blue) font-[700]" :title="`${tag.issuer_name || tag.symbol}${tag.sector ? ` · ${tag.sector}` : ''}`">{{ tag.symbol }}<template v-if="tag.sector"> · {{ tag.sector }}</template></span>
               </div>
               <h3><a v-if="safeLink(item.url)" :href="safeLink(item.url)" target="_blank" rel="noopener noreferrer">{{ item.title }}</a><span v-else>{{ item.title }}</span></h3>
-              <div class="news-item-footer">
+              <div class="news-item-footer flex items-center flex-wrap gap-[7px_16px] text-(--muted) text-[.7rem]">
                 <span>Terindeks {{ formatTime(item.source_seen_at) }}</span>
                 <span>Diambil {{ formatTime(item.fetched_at) }}</span>
                 <a v-if="safeLink(item.url)" class="news-open-link" :href="safeLink(item.url)" target="_blank" rel="noopener noreferrer">Buka artikel <span aria-hidden="true">↗</span></a>
@@ -204,12 +193,13 @@ onMounted(() => load(0))
         <footer class="news-pagination">
           <span>Menampilkan halaman {{ Math.floor(offset / 20) + 1 }}</span>
           <div>
-            <button class="news-page-button" :disabled="offset === 0 || state === 'loading'" @click="load(Math.max(0, offset - 20))">← Sebelumnya</button>
-            <button class="news-page-button" :disabled="rows.length < 20 || state === 'loading'" @click="load(offset + 20)">Berikutnya →</button>
+            <BaseButton class="news-page-button" :disabled="offset === 0 || state === 'loading'" @click="load(Math.max(0, offset - 20))">← Sebelumnya</BaseButton>
+            <BaseButton class="news-page-button" :disabled="rows.length < 20 || state === 'loading'" @click="load(offset + 20)">Berikutnya →</BaseButton>
           </div>
         </footer>
       </section>
     </template>
-    <p class="news-disclaimer">Sentimen merupakan heuristik berbasis kata pada judul, bukan model ML, bukan verifikasi fakta, dan bukan ukuran dampak kausal terhadap harga. Tag emiten memakai pencocokan kode/nama dari master emiten; berita tanpa kecocokan tetap ditampilkan tanpa tag. Gunakan sebagai konteks tambahan, bukan satu-satunya dasar keputusan investasi.</p>
+    <p v-if="rows.some(item => item.provider === 'gdelt')" class="text-(--muted) text-xs">Sumber indeks: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">The GDELT Project</a>.</p>
+    <p class="news-disclaimer m-[14px_2px] text-(--muted) text-[.72rem] leading-[1.55]">Sentimen merupakan heuristik berbasis kata pada judul, bukan model ML, bukan verifikasi fakta, dan bukan ukuran dampak kausal terhadap harga. Tag emiten memakai pencocokan kode/nama dari master emiten; berita tanpa kecocokan tetap ditampilkan tanpa tag. Gunakan sebagai konteks tambahan, bukan satu-satunya dasar keputusan investasi.</p>
   </section>
 </template>

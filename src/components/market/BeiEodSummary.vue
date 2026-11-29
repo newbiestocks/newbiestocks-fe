@@ -1,85 +1,57 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { getBeiEodSummary } from '../../services/market'
+import { ref } from 'vue'
+import StockEodDetail from './StockEodDetail.vue'
 
-const rows = ref([])
-const state = ref('loading')
-const error = ref('')
+defineProps({ rows: { type: Array, default: () => [] }, loading: Boolean, error: { type: String, default: '' }, hasMore: Boolean, title: { type: String, default: 'Data saham favorit' }, emptyMessage: { type: String, default: 'Belum ada saham favorit. Tambahkan melalui bintang di Data Saham.' }, moreLabel: { type: String, default: 'Muat favorit berikutnya' }, linkLabel: { type: String, default: 'Kelola favorit di Data Saham →' } })
+defineEmits(['load-more', 'refresh'])
+const selectedStock = ref(null)
 
 function number(value) {
   if (value == null || value === '') return '—'
   const parsed = Number(value)
-  return Number.isFinite(parsed) ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(parsed) : '—'
-}
-function money(value) {
-  return value == null ? '—' : `Rp ${number(value)}`
+  return Number.isFinite(parsed) ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(parsed) : '—'
 }
 function timestamp(value) {
   if (!value) return '—'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('id-ID', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(date)
+  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(date) + ' WIB'
 }
-async function load() {
-  state.value = 'loading'
-  error.value = ''
-  try {
-    rows.value = await getBeiEodSummary({ limit: 12 })
-    state.value = rows.value.length ? 'ready' : 'empty'
-  } catch (err) {
-    error.value = err.message || 'Ringkasan BEI belum dapat dimuat.'
-    state.value = [401, 403].includes(err.status) ? 'denied' : 'error'
-  }
-}
-onMounted(load)
 </script>
 
 <template>
-  <section class="bei-eod-card" aria-labelledby="bei-eod-heading">
-    <header class="bei-eod-head">
-      <div>
-        <h2 id="bei-eod-heading">Ringkasan Saham BEI</h2>
-        <p>Ringkasan perdagangan harian dari file BEI yang telah diimpor. Bukan feed realtime atau tick intraday.</p>
+  <section data-v-ui-386afe71 class="bei-eod-card" :aria-busy="loading" aria-labelledby="bei-eod-heading">
+    <header data-v-ui-386afe71 class="bei-eod-head flex items-start justify-between gap-[12px] mb-[12px]">
+      <div data-v-ui-386afe71>
+        <h2 data-v-ui-386afe71 id="bei-eod-heading">{{ title }}</h2>
+        <p data-v-ui-386afe71>Data perdagangan {{ rows[0]?.market_date || 'terbaru' }} · Historis, bukan realtime.</p>
       </div>
-      <div class="bei-eod-actions"><span class="bei-eod-source">BEI EOD</span><button type="button" class="bei-eod-refresh" :disabled="state === 'loading'" @click="load">{{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}</button></div>
+      <div data-v-ui-386afe71 class="bei-eod-actions flex items-center gap-[8px] [flex:none]"><span data-v-ui-386afe71 class="bei-eod-source text-[.68rem] font-[750] text-(--blue) bg-(--accent-soft) p-[4px_8px] rounded-[7px] whitespace-nowrap">BEI EOD</span><BaseButton data-v-ui-386afe71 variant="primary" type="button" class="whitespace-nowrap" :disabled="loading" @click="$emit('refresh')">{{ loading ? 'Memuat...' : 'Perbarui' }}</BaseButton></div>
     </header>
-    <p v-if="state === 'loading'" class="bei-eod-muted">Memuat ringkasan BEI...</p>
-    <p v-else-if="state === 'denied'" class="bei-eod-error" role="alert">Anda tidak memiliki izin melihat data pasar.</p>
-    <div v-else-if="state === 'error'" class="bei-eod-error" role="alert">{{ error }} <button type="button" @click="load">Coba lagi</button></div>
-    <p v-else-if="state === 'empty'" class="bei-eod-muted">Belum ada file ringkasan BEI yang diimpor.</p>
-    <div v-else class="bei-eod-table-wrap">
-      <table>
-        <thead><tr><th>Emiten</th><th>Tanggal</th><th>Penutupan</th><th>Tertinggi</th><th>Terendah</th><th>Perubahan</th><th>Volume</th><th>Nilai Transaksi</th><th>Frekuensi</th><th>Diimpor (WIB)</th></tr></thead>
-        <tbody>
-          <tr v-for="row in rows" :key="row.symbol + ':' + row.market_date">
-            <td><strong>{{ row.symbol }}</strong></td>
-            <td>{{ row.market_date }}</td>
-            <td>{{ money(row.close_price) }}</td>
-            <td>{{ money(row.high_price) }}</td>
-            <td>{{ money(row.low_price) }}</td>
-            <td>{{ number(row.change_value) }}</td>
-            <td>{{ number(row.volume) }}</td>
-            <td>{{ money(row.transaction_value) }}</td>
-            <td>{{ number(row.frequency) }}</td>
-            <td>{{ timestamp(row.fetched_at) }}</td>
+    <div data-v-ui-386afe71 v-if="error" class="bei-eod-error text-[.78rem] text-(--error)" role="alert">{{ error }} <button data-v-ui-386afe71 type="button" @click="$emit('refresh')">Coba lagi</button></div>
+    <p data-v-ui-386afe71 v-else-if="loading && !rows.length" class="bei-eod-muted" role="status">Memuat data BEI EOD...</p>
+    <p data-v-ui-386afe71 v-else-if="!rows.length" class="bei-eod-muted">{{ emptyMessage }}</p>
+    <div data-v-ui-386afe71 v-else class="bei-eod-table-wrap market-table-wrap min-w-0 max-w-full overflow-x-auto" role="region" :aria-label="title" tabindex="0">
+      <table data-v-ui-386afe71>
+        <thead data-v-ui-386afe71><tr data-v-ui-386afe71><th data-v-ui-386afe71 scope="col">Emiten</th><th data-v-ui-386afe71 scope="col">Open (Rp)</th><th data-v-ui-386afe71 scope="col">Tertinggi (Rp)</th><th data-v-ui-386afe71 scope="col">Terendah (Rp)</th><th data-v-ui-386afe71 scope="col">Penutupan (Rp)</th><th data-v-ui-386afe71 scope="col">Selisih (Rp)</th><th data-v-ui-386afe71 scope="col">Volume (saham)</th><th data-v-ui-386afe71 scope="col">Nilai transaksi (Rp)</th><th data-v-ui-386afe71 scope="col">Frekuensi (kali)</th><th data-v-ui-386afe71 scope="col">Diimpor</th></tr></thead>
+        <tbody data-v-ui-386afe71>
+          <tr data-v-ui-386afe71 v-for="row in rows" :key="row.symbol + ':' + row.market_date + ':' + row.source" :class="{ 'bei-eod-row': !row.missing }" @click="!row.missing && (selectedStock = row)">
+            <td data-v-ui-386afe71><BaseButton data-v-ui-386afe71 size="compact" v-if="!row.missing" type="button" class="bei-eod-detail text-(--blue) font-[700] [text-decoration:none]" :aria-label="`Lihat detail ${row.symbol}`" @click.stop="selectedStock = row">{{ row.symbol }}</BaseButton><span data-v-ui-386afe71 v-else :title="'Data BEI EOD belum tersedia'">{{ row.symbol }}</span></td>
+            <td data-v-ui-386afe71>{{ number(row.open_price) }}</td>
+            <td data-v-ui-386afe71>{{ number(row.high_price) }}</td>
+            <td data-v-ui-386afe71>{{ number(row.low_price) }}</td>
+            <td data-v-ui-386afe71>{{ number(row.close_price) }}</td>
+            <td data-v-ui-386afe71 :class="Number(row.change_value) > 0 ? 'positive' : Number(row.change_value) < 0 ? 'negative' : ''">{{ number(row.change_value) }}</td>
+            <td data-v-ui-386afe71>{{ number(row.volume) }}</td>
+            <td data-v-ui-386afe71>{{ number(row.transaction_value) }}</td>
+            <td data-v-ui-386afe71>{{ number(row.frequency) }}</td>
+            <td data-v-ui-386afe71>{{ timestamp(row.fetched_at) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
+    <p data-v-ui-386afe71 v-if="rows.some(row => row.missing)" class="bei-eod-muted">Tanda — berarti data BEI EOD pada tanggal terbaru belum tersedia untuk kode tersebut.</p>
+    <button data-v-ui-386afe71 v-if="hasMore && !error" type="button" class="bei-eod-all inline-block mt-[12px] text-(--blue) text-[.75rem] font-[600] [text-decoration:none]" :disabled="loading" @click="$emit('load-more')">{{ loading ? 'Memuat...' : moreLabel }}</button>
+    <RouterLink data-v-ui-386afe71 to="/stocks" class="bei-eod-all inline-block mt-[12px] text-(--blue) text-[.75rem] font-[600] [text-decoration:none]">{{ linkLabel }}</RouterLink>
+    <StockEodDetail data-v-ui-386afe71 v-if="selectedStock" :stock="selectedStock" @close="selectedStock = null" />
   </section>
 </template>
-
-<style scoped>
-.bei-eod-card{grid-column:1/-1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
-.bei-eod-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
-.bei-eod-head h2{font-size:.98rem;margin:0 0 4px}
-.bei-eod-head p,.bei-eod-muted{font-size:.76rem;line-height:1.45;color:var(--muted);margin:0}
-.bei-eod-actions{display:flex;align-items:center;gap:8px;flex:none}.bei-eod-refresh{font-size:.68rem;color:var(--blue);border:1px solid var(--line);border-radius:7px;padding:4px 8px;text-decoration:none}.bei-eod-refresh:disabled{opacity:.55;cursor:wait}.bei-eod-source{font-size:.68rem;font-weight:750;color:var(--blue);background:var(--accent-soft);padding:4px 8px;border-radius:7px;white-space:nowrap}
-.bei-eod-table-wrap{overflow-x:auto;max-width:100%}
-.bei-eod-table-wrap table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.74rem}
-.bei-eod-table-wrap th,.bei-eod-table-wrap td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-.bei-eod-table-wrap th:first-child,.bei-eod-table-wrap td:first-child{text-align:left}
-.bei-eod-table-wrap th{color:var(--muted);font-weight:650}
-.bei-eod-error{font-size:.78rem;color:var(--error)}
-.bei-eod-error button{margin-left:6px}
-@media(max-width:680px){.bei-eod-card{padding:12px}}
-</style>

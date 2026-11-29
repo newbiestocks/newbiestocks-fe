@@ -14,3 +14,16 @@ export async function runScreener(payload) {
   }
   return response.json()
 }
+
+export async function runBeiScreener(payload) {
+  const response = await fetch('/api/v1/screener/bei-eod', {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Filter tidak valid atau screener gagal dimuat.')
+    error.status = response.status
+    throw error
+  }
+  return body
+}

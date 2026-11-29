@@ -8,6 +8,9 @@ const props = defineProps({
   label: { type: String, default: 'Grafik estimasi nilai ekuitas' },
   prefix: { type: String, default: '' },
   referenceLines: { type: Array, default: () => [] },
+  showLastValue: { type: Boolean, default: true },
+  showFirstValue: { type: Boolean, default: false },
+  animate: { type: Boolean, default: false },
 })
 // Ruang di kiri untuk label sumbu Y; ukuran viewBox tetap agar proporsi tidak terdistorsi.
 const W = 600, H = 240, L = 64, R = 14, T = 14, B = 26
@@ -49,34 +52,27 @@ function onMove(event) {
 const active = computed(() => (hover.value === null || !props.points[hover.value] ? null : { point: props.points[hover.value], at: coords.value[hover.value] }))
 </script>
 <template>
-  <div class="equity-chart">
-    <p v-if="!points.length" class="chart-empty" role="status">Belum ada data untuk digambar.</p>
-    <div v-else class="chart-frame">
-      <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="label" @pointermove="onMove" @pointerleave="hover = null">
-        <g v-for="tick in ticks" :key="tick.y">
-          <line :x1="L" :x2="W - R" :y1="tick.y" :y2="tick.y" class="chart-grid" />
-          <text :x="L - 8" :y="tick.y + 4" text-anchor="end" class="chart-axis">{{ tick.text }}</text>
+  <div data-v-ui-882836e7 class="equity-chart">
+    <p data-v-ui-882836e7 v-if="!points.length" class="chart-empty text-(--muted)" role="status">Belum ada data untuk digambar.</p>
+    <div data-v-ui-882836e7 v-else class="chart-frame relative">
+      <svg data-v-ui-882836e7 :viewBox="`0 0 ${W} ${H}`" :class="{ 'chart-animated': animate }" role="img" :aria-label="label" @pointermove="onMove" @pointerleave="hover = null">
+        <g data-v-ui-882836e7 v-for="tick in ticks" :key="tick.y">
+          <line data-v-ui-882836e7 :x1="L" :x2="W - R" :y1="tick.y" :y2="tick.y" class="chart-grid [stroke:var(--line)] [stroke-dasharray:3_4]" />
+          <text data-v-ui-882836e7 :x="L - 8" :y="tick.y + 4" text-anchor="end" class="chart-axis [fill:var(--muted)] text-[11px]">{{ tick.text }}</text>
         </g>
-        <polygon v-if="area" :points="area" class="chart-area" />
-        <g v-for="reference in referenceLines" :key="reference.label"><line :x1="L" :x2="W - R" :y1="yAt(Number(reference.value))" :y2="yAt(Number(reference.value))" :class="'chart-reference chart-reference-' + (reference.kind || 'entry')" vector-effect="non-scaling-stroke" /><text :x="W - R - 3" :y="yAt(Number(reference.value)) - 4" text-anchor="end" class="chart-reference-label">{{ reference.label }} {{ prefix }}{{ fmt.format(Number(reference.value)) }}</text></g>
-        <polyline :points="line" class="chart-line" vector-effect="non-scaling-stroke" />
-        <circle v-if="points.length === 1" :cx="coords[0][0]" :cy="coords[0][1]" r="4" class="chart-dot" />
-        <g v-if="active">
-          <line :x1="active.at[0]" :x2="active.at[0]" :y1="T" :y2="H - B" class="chart-cursor" />
-          <circle :cx="active.at[0]" :cy="active.at[1]" r="4.5" class="chart-dot" />
+        <polygon data-v-ui-882836e7 v-if="area" :points="area" class="chart-area [fill:var(--blue)] [fill-opacity:.12] [stroke:none]" />
+        <g data-v-ui-882836e7 v-for="reference in referenceLines" :key="reference.label"><line data-v-ui-882836e7 :x1="L" :x2="W - R" :y1="yAt(Number(reference.value))" :y2="yAt(Number(reference.value))" :class="'chart-reference chart-reference-' + (reference.kind || 'entry')" vector-effect="non-scaling-stroke" /><text data-v-ui-882836e7 :x="W - R - 3" :y="yAt(Number(reference.value)) - 4" text-anchor="end" class="chart-reference-label text-[9px] [fill:currentColor] [paint-order:stroke] [stroke:var(--surface)] [stroke-width:3px] [stroke-linejoin:round]">{{ reference.label }} {{ prefix }}{{ fmt.format(Number(reference.value)) }}</text></g>
+        <polyline data-v-ui-882836e7 :points="line" :pathLength="animate ? 1 : undefined" class="chart-line [fill:none] [stroke:var(--blue)] [stroke-width:2.5] [stroke-linejoin:round] [stroke-linecap:round]" vector-effect="non-scaling-stroke" />
+        <circle data-v-ui-882836e7 v-if="points.length === 1" :cx="coords[0][0]" :cy="coords[0][1]" r="4" class="chart-dot [fill:var(--blue)] [stroke:var(--surface)] [stroke-width:2]" />
+        <g data-v-ui-882836e7 v-if="active">
+          <line data-v-ui-882836e7 :x1="active.at[0]" :x2="active.at[0]" :y1="T" :y2="H - B" class="chart-cursor [stroke:var(--muted)] [stroke-dasharray:3_3]" />
+          <circle data-v-ui-882836e7 :cx="active.at[0]" :cy="active.at[1]" r="4.5" class="chart-dot [fill:var(--blue)] [stroke:var(--surface)] [stroke-width:2]" />
         </g>
       </svg>
-      <div v-if="active" class="chart-tooltip" :style="{ left: `${active.at[0] / W * 100}%` }" role="status">
-        <strong>{{ prefix }}{{ active.point[valueKey] }}</strong><span>{{ active.point.date }}</span>
+      <div data-v-ui-882836e7 v-if="active" class="chart-tooltip absolute top-[6px] [transform:translateX(-50%)] grid gap-[2px] bg-(--surface) text-(--ink) [border:1px_solid_var(--line)] rounded-[8px] p-[6px_10px] text-[.78rem] pointer-events-none whitespace-nowrap shadow-[0_6px_18px_var(--overlay)]" :style="{ left: `${active.at[0] / W * 100}%` }" role="status">
+        <strong data-v-ui-882836e7>{{ prefix }}{{ fmt.format(Number(active.point[valueKey])) }}</strong><span data-v-ui-882836e7>{{ active.point.date }}</span>
       </div>
     </div>
-    <div v-if="points.length" class="equity-chart-labels"><span>{{ points[0].date }}</span><span>{{ points[points.length - 1].date }} - {{ prefix }}{{ points[points.length - 1][valueKey] }}</span></div>
+    <div data-v-ui-882836e7 v-if="points.length" class="equity-chart-labels flex justify-between gap-[12px] text-(--muted) text-[.75rem] mt-[8px] flex-wrap"><span data-v-ui-882836e7>{{ points[0].date }}<template v-if="showFirstValue && points.length > 1"> - {{ prefix }}{{ fmt.format(Number(points[0][valueKey])) }}</template></span><span data-v-ui-882836e7>{{ points[points.length - 1].date }}<template v-if="showLastValue"> - {{ prefix }}{{ fmt.format(Number(points[points.length - 1][valueKey])) }}</template></span></div>
   </div>
 </template>
-
-<style scoped>
-.chart-reference{stroke-width:1.3;stroke-dasharray:5 4}
-.chart-reference-entry{stroke:#2563eb}.chart-reference-stop{stroke:#dc2626}
-.chart-reference-trailing{stroke:#d97706}.chart-reference-target{stroke:#16a34a}
-.chart-reference-label{font-size:9px;fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
-</style>

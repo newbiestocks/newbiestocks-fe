@@ -33,21 +33,21 @@ async function load() {
 onMounted(load)
 </script>
 <template>
-  <section class="panel summary-panel" aria-labelledby="summary-heading">
-    <div class="chart-panel-head"><h2 id="summary-heading">Ringkasan portofolio</h2><span v-if="account" class="chart-chip">{{ account.name }}</span></div>
+  <section class="panel summary-panel bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px]" aria-labelledby="summary-heading">
+    <div class="chart-panel-head flex flex-wrap items-center justify-between gap-[8px]"><h2 id="summary-heading">Ringkasan portofolio</h2><span v-if="account" class="chart-chip bg-(--accent-soft) text-(--blue) rounded-[99px] p-[4px_12px] text-[.78rem] font-[700]">{{ account.name }}</span></div>
     <p v-if="state === 'loading'">Memuat ringkasan...</p>
     <p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin melihat portofolio.</p>
     <p v-else-if="state === 'error'" role="alert">{{ error }} <button @click="load">Coba lagi</button></p>
     <p v-else-if="state === 'empty'">Belum ada portofolio. <RouterLink to="/portfolios">Buat portofolio</RouterLink></p>
     <template v-else>
-      <dl class="kpi-row">
-        <div class="kpi"><span class="kpi-icon"><Wallet :size="20" aria-hidden="true" /></span><div><dt>Kas</dt><dd>{{ rupiah(cashCents) }}</dd></div></div>
-        <div class="kpi"><span class="kpi-icon"><BriefcaseBusiness :size="20" aria-hidden="true" /></span><div><dt>Biaya perolehan posisi</dt><dd>{{ rupiah(costCents) }}</dd></div></div>
-        <div class="kpi"><span class="kpi-icon"><Layers3 :size="20" aria-hidden="true" /></span><div><dt>Jumlah posisi</dt><dd>{{ positions.length }}</dd></div></div>
+      <dl class="kpi-row grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-[12px] m-[0]">
+        <div class="kpi p-[14px] [border:1px_solid_var(--line)] rounded-[10px] bg-(--app-bg)"><span class="kpi-icon"><Wallet :size="20" aria-hidden="true" /></span><div><dt>Kas</dt><dd>{{ rupiah(cashCents) }}</dd></div></div>
+        <div class="kpi p-[14px] [border:1px_solid_var(--line)] rounded-[10px] bg-(--app-bg)"><span class="kpi-icon"><BriefcaseBusiness :size="20" aria-hidden="true" /></span><div><dt>Biaya perolehan posisi</dt><dd>{{ rupiah(costCents) }}</dd></div></div>
+        <div class="kpi p-[14px] [border:1px_solid_var(--line)] rounded-[10px] bg-(--app-bg)"><span class="kpi-icon"><Layers3 :size="20" aria-hidden="true" /></span><div><dt>Jumlah posisi</dt><dd>{{ positions.length }}</dd></div></div>
       </dl>
-      <h3 class="summary-sub">Komposisi (kas dan biaya perolehan)</h3>
+      <h3 class="summary-sub m-[18px_0_10px] text-[.9rem] text-(--muted)">Komposisi (kas dan biaya perolehan)</h3>
       <BarChart :items="bars" label="Komposisi portofolio berdasarkan biaya perolehan" />
-      <p class="summary-note">Berdasarkan catatan manual dan biaya perolehan, bukan nilai pasar. Untuk estimasi nilai historis, buka halaman Portofolio.</p>
+      <p class="summary-note m-[12px_0_0] text-[.78rem]">Berdasarkan catatan manual dan biaya perolehan, bukan nilai pasar. Untuk estimasi nilai historis, buka halaman Portofolio.</p>
     </template>
   </section>
 </template>

@@ -22,7 +22,7 @@ function page(delta) { offset.value = Math.max(0, offset.value + delta); load() 
 onMounted(load)
 </script>
 <template>
-  <section class="market-panel" aria-labelledby="market-heading">
+  <section class="market-panel bg-(--surface) [border:1px_solid_var(--line)] rounded-[16px] p-[24px] m-[28px_0] max-w-[100%]" aria-labelledby="market-heading">
     <h2 id="market-heading">Data pasar historis</h2>
     <p>Penutupan terakhir yang tersimpan untuk setiap simbol dan sumber. Data ini bukan harga realtime.</p>
     <p v-if="state === 'loading'">Memuat data pasar...</p>
@@ -31,8 +31,8 @@ onMounted(load)
     <p v-else-if="rows.length === 0 && offset === 0">Belum ada data pasar yang diimpor.</p>
     <template v-else>
       <p v-if="rows.length === 0">Tidak ada data pada halaman ini.</p>
-      <div v-else class="market-table-wrap"><table><thead><tr><th>Simbol</th><th>Tanggal pasar</th><th>Penutupan</th><th>Sumber</th><th>Waktu sumber</th><th>Diimpor</th><th>Status</th><th>Grafik</th></tr></thead><tbody><tr v-for="row in rows" :key="row.symbol + ':' + row.source"><td>{{ row.symbol }}</td><td>{{ row.market_date }}</td><td>{{ row.close_price }}</td><td>{{ row.source }}</td><td>{{ time(row.source_timestamp) }}</td><td>{{ time(row.fetched_at) }}</td><td>Historis</td><td><button :aria-pressed="selected?.symbol === row.symbol && selected?.source === row.source" @click="emit('select', { symbol: row.symbol, source: row.source })">{{ selected?.symbol === row.symbol && selected?.source === row.source ? 'Ditampilkan' : 'Lihat' }}</button></td></tr></tbody></table></div>
-      <div class="favorite-pagination"><button v-if="offset > 0" @click="page(-20)">Sebelumnya</button><button v-if="rows.length === 20" @click="page(20)">Berikutnya</button></div>
+      <div v-else class="market-table-wrap overflow-x-auto max-w-[100%]"><table><thead><tr><th>Kode bursa</th><th>Tanggal pasar</th><th>Penutupan</th><th>Sumber</th><th>Waktu sumber</th><th>Diimpor</th><th>Status</th><th>Grafik</th></tr></thead><tbody><tr v-for="row in rows" :key="row.symbol + ':' + row.source"><td>{{ row.symbol }}</td><td>{{ row.market_date }}</td><td>{{ row.close_price }}</td><td>{{ row.source }}</td><td>{{ time(row.source_timestamp) }}</td><td>{{ time(row.fetched_at) }}</td><td>Historis</td><td><BaseButton size="compact" :aria-pressed="selected?.symbol === row.symbol && selected?.source === row.source" @click="emit('select', { symbol: row.symbol, source: row.source })">{{ selected?.symbol === row.symbol && selected?.source === row.source ? 'Ditampilkan' : 'Lihat' }}</BaseButton></td></tr></tbody></table></div>
+      <div class="favorite-pagination flex gap-[12px]"><button v-if="offset > 0" @click="page(-20)">Sebelumnya</button><button v-if="rows.length === 20" @click="page(20)">Berikutnya</button></div>
     </template>
   </section>
 </template>

@@ -1,20 +1,27 @@
 <script setup>
+import GlobalNotification from '../components/GlobalNotification.vue'
+import { invalidatePage } from '../shared/pageCache'
 import { computed, onMounted, ref } from 'vue'
 import { useSessionStore } from '../stores/session'
-import FavoriteList from '../components/favorites/FavoriteList.vue'
-import DataStatus from '../components/market/DataStatus.vue'
 import StockTicker from '../components/market/StockTicker.vue'
-import BeiEodSummary from '../components/market/BeiEodSummary.vue'
 import EquityCurve from '../components/charts/EquityCurve.vue'
-import { eodComparison, getBeiEodPage, getLatestBeiEod, searchBeiEod } from '../services/market'
-import { getMarketCoverage, getMarketSignals } from '../services/intelligence'
+import ChartPeriodFilter from '../components/charts/ChartPeriodFilter.vue'
+import ChartEmptyState from '../components/charts/ChartEmptyState.vue'
+import ChartLoadingState from '../components/charts/ChartLoadingState.vue'
+import ImportAlerts from '../components/market/ImportAlerts.vue'
+import { eodComparison, getBeiEodDates, getBeiEodPage, getLatestBeiEod, getStockHistory } from '../services/market'
 
 const session = useSessionStore()
 const marketRows = ref([])
-const signals = ref([])
-const marketCoverage = ref(null)
 const chartRows = ref([])
+const ihsgRows = ref([])
+const ihsgState = ref('loading')
+const ihsgError = ref('')
+const stockSource = 'bei.public.eod'
 const eodDate = ref(null)
+const eodDates = ref([])
+const eodDatesError = ref('')
+const stockChartMeta = ref(null)
 const tickerHasMore = ref(false)
 const tickerLoadingMore = ref(false)
 const tickerError = ref('')
@@ -27,32 +34,71 @@ const selectedMarket = ref(null)
 const state = ref('loading')
 const profileError = ref('')
 const marketError = ref('')
-const signalError = ref('')
 const chartState = ref('idle')
 const chartError = ref('')
-const chartComparison = ref(false)
 const refreshedAt = ref(null)
+const stockChartPeriod = ref('today')
+const ihsgChartPeriod = ref('today')
 let dashboardGeneration = 0
 let chartGeneration = 0
 let tickerSearchGeneration = 0
 
-const counts = computed(() => ({
-  buy: marketCoverage.value ? marketCoverage.value.buy_signal_symbols : null,
-  hold: marketCoverage.value ? marketCoverage.value.hold_signal_symbols : null,
-  sell: marketCoverage.value ? marketCoverage.value.sell_signal_symbols : null,
-  none: marketCoverage.value ? marketCoverage.value.no_signal_symbols : null,
-}))
-const rankedSignals = computed(() => [...signals.value]
-  .sort((a, b) => Number(b.score ?? -1) - Number(a.score ?? -1))
-  .slice(0, 8))
 const tickerItems = computed(() => (tickerSearchActive.value ? tickerSearchRows.value : marketRows.value).map(item => ({
   ...item, points: eodComparison(item), lastPrice: item.close_price, changeValue: item.change_value, marketDate: item.market_date,
 })))
-const chartDirection = computed(() => {
-  if (chartRows.value.length < 2) return 'neutral'
-  const first = Number(chartRows.value[0].close_price), last = Number(chartRows.value.at(-1).close_price)
-  return last > first ? 'positive' : last < first ? 'negative' : 'neutral'
+const stockPeriodDates = computed(() => {
+  if (!eodDate.value) return []
+  const count = stockChartPeriod.value === 'today' ? 1 : Number(stockChartPeriod.value)
+  return eodDates.value.filter(date => date <= eodDate.value).slice(0, count)
 })
+const visibleStockChart = computed(() => {
+  if (stockChartPeriod.value === 'today') {
+    const latest = chartRows.value.find(row => row.date === eodDate.value)
+    if (!latest) return []
+    const previous = chartRows.value.filter(row => row.date < latest.date).at(-1)
+    return previous ? [previous, latest] : [latest]
+  }
+  const dates = new Set(stockPeriodDates.value)
+  return chartRows.value.filter(row => dates.has(row.date))
+})
+const ihsgChartRows = computed(() => ihsgRows.value
+  .filter(row => row.close_price != null && row.close_price !== '' && Number.isFinite(Number(row.close_price)))
+  .slice().reverse().map(row => ({ date: row.market_date, close_price: row.close_price })))
+const visibleIhsgChart = computed(() => {
+  const count = ihsgChartPeriod.value === 'today' ? 2 : Number(ihsgChartPeriod.value)
+  return ihsgChartRows.value.slice(-count)
+})
+function chartMetric(rows, visible, period, useReportedChange = false) {
+  const latest = visible.at(-1)
+  if (!latest) return null
+  if (period !== 'today' || visible.length > 1) {
+    const first = visible[0]
+    const prior = Number(first.close_price)
+    const value = Number(latest.close_price)
+    if (visible.length < 2 || !Number.isFinite(prior) || prior <= 0) return { ...latest, direction: 'neutral', change: null }
+    const points = value - prior
+    return { ...latest, direction: points > 0 ? 'positive' : points < 0 ? 'negative' : 'neutral',
+      change: { points, percent: points / prior * 100, previousDate: first.date } }
+  }
+  const reported = latest.change_value
+  if (useReportedChange && reported != null && reported !== '' && Number.isFinite(Number(reported))) {
+    const points = Number(reported)
+    const prior = Number(latest.close_price) - points
+    return { ...latest, direction: points > 0 ? 'positive' : points < 0 ? 'negative' : 'neutral',
+      change: { points, percent: prior > 0 ? points / prior * 100 : null, previousDate: null } }
+  }
+  const previous = rows.slice().reverse().find(row => row.date < latest.date)
+  const value = Number(latest.close_price)
+  const prior = previous ? Number(previous.close_price) : NaN
+  if (!Number.isFinite(prior) || prior <= 0) return { ...latest, direction: 'neutral', change: null }
+  const points = value - prior
+  return { ...latest, direction: points > 0 ? 'positive' : points < 0 ? 'negative' : 'neutral',
+    change: { points, percent: points / prior * 100, previousDate: previous.date } }
+}
+const stockMetric = computed(() => chartMetric(chartRows.value, visibleStockChart.value, stockChartPeriod.value, true))
+const ihsgMetric = computed(() => chartMetric(ihsgChartRows.value, visibleIhsgChart.value, ihsgChartPeriod.value))
+const ihsgChange = computed(() => ihsgMetric.value?.change || null)
+const chartDirection = computed(() => stockMetric.value?.direction || 'neutral')
 
 function formatNumber(value) {
   if (value === null || value === undefined || value === '') return '—'
@@ -64,27 +110,25 @@ function formatDate(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(date)
 }
-function signalClass(value) {
-  return String(value || 'NO SIGNAL').toLowerCase().replaceAll(' ', '-')
-}
-async function loadChart(item) {
-  if (!item) return
+async function loadChart(item, { force = false } = {}) {
+  if (!item || item.missing) return
+  if (!force && selectedMarket.value?.symbol === item.symbol && ['loading', 'ready', 'empty'].includes(chartState.value)) return
   const sequence = ++chartGeneration
-  selectedMarket.value = { symbol: item.symbol, source: item.source }
+  selectedMarket.value = { symbol: item.symbol, source: stockSource }
   chartState.value = 'loading'
   chartError.value = ''
-  chartComparison.value = false
+  stockChartMeta.value = null
   try {
-    const rows = await getBeiEodPage({ symbol: item.symbol, limit: 500 })
+    const rows = await getBeiEodPage({ symbol: item.symbol, limit: 100 })
     if (sequence !== chartGeneration) return
+    stockChartMeta.value = rows[0] || null
     chartRows.value = Array.isArray(rows) ? rows.slice().reverse().map(row => ({
       date: row.market_date,
       close_price: row.close_price,
+      change_value: row.change_value,
     })) : []
-    chartRows.value = chartRows.value.filter(row => row.close_price != null)
-    chartComparison.value = chartRows.value.length === 1
-    if (chartComparison.value) chartRows.value = eodComparison(rows.find(row => row.close_price != null))
-    chartState.value = chartRows.value.length >= 2 ? 'ready' : 'empty'
+    chartRows.value = chartRows.value.filter(row => row.close_price != null && row.close_price !== '' && Number.isFinite(Number(row.close_price)))
+    chartState.value = chartRows.value.length ? 'ready' : 'empty'
   } catch (err) {
     if (sequence !== chartGeneration) return
     chartRows.value = []
@@ -93,15 +137,15 @@ async function loadChart(item) {
   }
 }
 async function loadMoreStocks() {
-  if (tickerSearchActive.value || !tickerHasMore.value || tickerLoadingMore.value || !eodDate.value) return
+  if (!tickerHasMore.value || tickerLoadingMore.value) return
   tickerLoadingMore.value = true
   tickerError.value = ''
   const sequence = dashboardGeneration
   try {
-    const rows = await getBeiEodPage({ start: eodDate.value, end: eodDate.value, limit: 50, offset: marketRows.value.length })
+    const rows = await getBeiEodPage({ start: eodDate.value, end: eodDate.value, limit: 21, offset: marketRows.value.length })
     if (sequence !== dashboardGeneration) return
-    marketRows.value = [...marketRows.value, ...rows]
-    tickerHasMore.value = rows.length === 50
+    marketRows.value = [...marketRows.value, ...rows.slice(0, 20)]
+    tickerHasMore.value = rows.length > 20
   } catch (err) {
     if (sequence !== dashboardGeneration) return
     tickerError.value = err.message || 'Saham berikutnya tidak dapat dimuat.'
@@ -118,12 +162,12 @@ async function searchTicker() {
   tickerSearchError.value = ''
   tickerSearchRows.value = []
   try {
-    const rows = await searchBeiEod(code, eodDate.value)
+    const rows = eodDate.value ? await getBeiEodPage({ symbol: code, start: eodDate.value, end: eodDate.value, limit: 1 }) : []
     if (sequence !== tickerSearchGeneration) return
     tickerSearchRows.value = rows
     tickerSearchState.value = 'ready'
-    if (rows.length) await loadChart(rows[0])
-    else { chartGeneration++; selectedMarket.value = null; chartRows.value = []; chartState.value = 'empty' }
+    if (rows.length && !rows[0].missing) await loadChart(rows[0])
+    else { chartGeneration++; selectedMarket.value = null; chartRows.value = []; stockChartMeta.value = null; chartState.value = 'empty' }
   } catch (err) {
     if (sequence !== tickerSearchGeneration) return
     tickerSearchError.value = err.message || 'Pencarian saham tidak dapat dimuat.'
@@ -137,7 +181,9 @@ function clearTickerSearch() {
   tickerSearchRows.value = []
   tickerSearchState.value = 'idle'
   tickerSearchError.value = ''
-  if (marketRows.value.length) loadChart(marketRows.value[0])
+  const first = marketRows.value.find(row => !row.missing)
+  if (first) loadChart(first)
+  else { chartGeneration++; selectedMarket.value = null; chartRows.value = []; stockChartMeta.value = null; chartState.value = 'empty' }
 }
 async function loadDashboard() {
   dashboardGeneration++
@@ -149,183 +195,171 @@ async function loadDashboard() {
   tickerQuery.value = ''
   tickerLoadingMore.value = false
   state.value = 'loading'
+  profileError.value = ''
   marketError.value = ''
-  signalError.value = ''
   chartError.value = ''
-  const [profile, market, intelligence, coverageResult] = await Promise.allSettled([
+  stockChartMeta.value = null
+  eodDate.value = null
+  eodDates.value = []
+  eodDatesError.value = ''
+  ihsgState.value = 'loading'
+  ihsgError.value = ''
+  const [profile, market, indexResult, datesResult] = await Promise.allSettled([
     session.loadProfile(),
-    getLatestBeiEod(),
-    getMarketSignals({}, 0),
-    getMarketCoverage(),
+    getLatestBeiEod(21),
+    getStockHistory('^JKSE', { limit: 1 }),
+    getBeiEodDates(),
   ])
+  if (datesResult.status === 'fulfilled') eodDates.value = datesResult.value
+  else eodDatesError.value = datesResult.reason?.status === 403 ? 'Tidak memiliki izin melihat tanggal BEI.' : 'Tanggal perdagangan BEI tidak dapat dimuat.'
+  if (indexResult.status === 'fulfilled') {
+    const latest = indexResult.value?.[0]
+    if (latest?.source) {
+      try {
+        ihsgRows.value = await getStockHistory('^JKSE', { source: latest.source, limit: 100 })
+        ihsgState.value = ihsgRows.value.length ? 'ready' : 'empty'
+      } catch (err) {
+        ihsgRows.value = []
+        ihsgError.value = err.message || 'Data IHSG tidak dapat dimuat.'
+        ihsgState.value = err.status === 403 ? 'denied' : 'error'
+      }
+    } else {
+      ihsgRows.value = []
+      ihsgState.value = 'empty'
+    }
+  } else {
+    ihsgRows.value = []
+    ihsgError.value = indexResult.reason?.message || 'Data IHSG tidak dapat dimuat.'
+    ihsgState.value = indexResult.reason?.status === 403 ? 'denied' : 'error'
+  }
   if (profile.status === 'rejected') profileError.value = profile.reason?.message || 'Profil akun tidak dapat dimuat.'
   if (market.status === 'fulfilled') {
-    marketRows.value = market.value.rows
-    eodDate.value = market.value.date
-    tickerHasMore.value = marketRows.value.length === 50
-    tickerError.value = ''
-    const first = marketRows.value[0]
-    if (first) await loadChart(first)
-    if (!first) { chartRows.value = []; chartState.value = 'empty' }
+    try {
+      eodDate.value = market.value.date
+      marketRows.value = market.value.rows.slice(0, 20)
+      tickerHasMore.value = market.value.rows.length > 20
+      tickerError.value = ''
+      const first = marketRows.value.find(row => !row.missing)
+      if (first) await loadChart(first, { force: true })
+      else { selectedMarket.value = null; chartRows.value = []; stockChartMeta.value = null; chartState.value = 'empty' }
+    } catch (err) {
+      marketRows.value = []
+      marketError.value = err.message || 'Data saham tidak dapat dimuat.'
+      chartState.value = 'empty'
+    }
   } else {
     marketRows.value = []
-    marketError.value = market.reason?.message || 'Ringkasan BEI EOD tidak dapat dimuat.'
+    marketError.value = market.reason?.message || 'Data saham tidak dapat dimuat.'
     chartState.value = 'empty'
   }
-  if (intelligence.status === 'fulfilled') {
-    const payload = intelligence.value
-    signals.value = Array.isArray(payload.data) ? payload.data : []
-  } else {
-    signals.value = []
-    signalError.value = intelligence.reason?.message || 'Sinyal Market Intelligence tidak dapat dimuat.'
-  }
-  marketCoverage.value = coverageResult.status === 'fulfilled' ? coverageResult.value.data || null : null
   refreshedAt.value = new Date()
   state.value = 'ready'
 }
 onMounted(loadDashboard)
+function refreshDashboard() { invalidatePage('/'); return loadDashboard() }
 </script>
 
 <template>
-  <section class="dashboard-content compact-dashboard">
-    <header class="dash-head">
-      <div>
-        <p class="eyebrow">NEWBIE STOCKS · MARKET OVERVIEW</p>
-        <h1>Dashboard</h1>
-        <p class="dash-description">Ringkasan pasar, sinyal harian, dan saham yang perlu diperhatikan.</p>
+  <section data-v-ui-52e31af6 class="dashboard-content compact-dashboard market-data-page max-w-[1500px] m-[0_auto] p-[4px_0_22px]">
+    <header data-v-ui-52e31af6 class="page-heading">
+      <div data-v-ui-52e31af6>
+        <p data-v-ui-52e31af6 class="eyebrow">NEWBIE STOCKS · MARKET OVERVIEW</p>
+        <h1 data-v-ui-52e31af6>Dashboard</h1>
+        <p data-v-ui-52e31af6 class="intro">Ringkasan pasar dan saham yang perlu diperhatikan.</p>
       </div>
-      <button class="dash-refresh" type="button" :disabled="state === 'loading'" @click="loadDashboard">
-        ↻ {{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}
-      </button>
+      <div data-v-ui-52e31af6 class="dash-head-actions">
+        <p data-v-ui-52e31af6 v-if="refreshedAt" class="dash-updated">Pembaruan halaman: {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) }} WIB</p>
+        <BaseButton data-v-ui-52e31af6 variant="primary" class="whitespace-nowrap" type="button" :disabled="state === 'loading'" @click="refreshDashboard">{{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}</BaseButton>
+      </div>
     </header>
+    <GlobalNotification />
 
-    <p v-if="state === 'loading'" class="dash-state">Memuat ringkasan pasar...</p>
-    <div v-else class="dash-layout">
-      <section class="dash-ticker-section">
-        <div class="dash-section-head"><div><h2>Ringkasan saham BEI</h2><p>BEI EOD · {{ eodDate ? formatDate(eodDate) : 'tanggal belum tersedia' }} · geser untuk memuat saham berikutnya</p></div><span class="dash-chip">{{ tickerItems.length }} dimuat</span></div>
-        <form class="ticker-search" role="search" @submit.prevent="searchTicker">
-          <label for="ticker-search">Cari kode saham</label>
-          <input id="ticker-search" v-model="tickerQuery" maxlength="16" pattern="[A-Za-z0-9.^-]{1,16}" placeholder="Kode lengkap, contoh TLKM" :disabled="!eodDate || tickerSearchState === 'loading'">
-          <button type="submit" :disabled="!eodDate || tickerSearchState === 'loading'">Cari</button>
-          <button v-if="tickerSearchActive" type="button" @click="clearTickerSearch">Tampilkan semua</button>
-        </form>
-        <p v-if="marketError" class="dash-error" role="alert">{{ marketError }}</p>
-        <p v-else-if="tickerSearchState === 'loading'" class="dash-state">Mencari saham...</p>
-        <p v-else-if="tickerSearchState === 'error'" class="dash-error" role="alert">{{ tickerSearchError }} <button type="button" @click="searchTicker">Coba lagi</button></p>
-        <p v-else-if="tickerSearchActive && !tickerItems.length" class="dash-empty">Kode saham tidak ditemukan pada BEI EOD tanggal ini.</p>
-        <StockTicker v-else :key="tickerSearchActive ? 'search' : 'browse'" :items="tickerItems" :active-symbol="selectedMarket?.symbol || ''" :has-more="!tickerSearchActive && tickerHasMore" :loading-more="tickerLoadingMore" @select="loadChart" @load-more="loadMoreStocks" />
-        <p v-if="tickerError && !tickerSearchActive" class="dash-error" role="alert">{{ tickerError }} <button type="button" @click="loadMoreStocks">Coba lagi</button></p>
+    <p data-v-ui-52e31af6 v-if="state === 'loading'" class="dash-state">Memuat ringkasan pasar...</p>
+    <div data-v-ui-52e31af6 v-else class="dash-layout">
+      <ImportAlerts data-v-ui-52e31af6 :key="dashboardGeneration" class="dash-import-alert [grid-column:1/-1]" />
+      <section data-v-ui-52e31af6 class="dash-ticker-section [grid-column:1/-1] min-w-[0] [background:transparent]">
+        <div data-v-ui-52e31af6 class="dash-section-head dash-ticker-heading items-center flex-wrap">
+          <h2 data-v-ui-52e31af6>Ringkasan saham BEI EOD</h2>
+          <span data-v-ui-52e31af6 class="dash-chip bg-(--accent-soft) text-(--blue) p-[4px_8px] rounded-[7px] text-[.7rem] font-[700] whitespace-nowrap">{{ tickerItems.length }} dimuat</span>
+          <form data-v-ui-52e31af6 class="ticker-search flex items-center gap-[8px] flex-wrap m-[0_0_12px] text-[.75rem]" role="search" @submit.prevent="searchTicker">
+            <label data-v-ui-52e31af6 for="ticker-search">Cari kode bursa</label>
+            <BaseInput data-v-ui-52e31af6 id="ticker-search" :value="tickerQuery" @input="tickerQuery = $event.target.value.toUpperCase(); $event.target.value = tickerQuery" maxlength="16" pattern="[A-Za-z0-9.^-]{1,16}" placeholder="Kode lengkap, contoh BBCA" :disabled="tickerSearchState === 'loading'" />
+            <BaseButton data-v-ui-52e31af6 type="submit" class="search-action bg-(--blue) [border-color:var(--blue)] text-(--button-text) [text-decoration:none]" :disabled="tickerSearchState === 'loading'">Cari</BaseButton>
+            <BaseButton data-v-ui-52e31af6 v-if="tickerSearchActive" type="button" @click="clearTickerSearch">Tampilkan semua</BaseButton>
+          </form>
+        </div>
+        <p data-v-ui-52e31af6 v-if="marketError" class="dash-error text-(--error) text-[.8rem]" role="alert">{{ marketError }}</p>
+        <p data-v-ui-52e31af6 v-else-if="tickerSearchState === 'loading'" class="dash-state">Mencari saham...</p>
+        <p data-v-ui-52e31af6 v-else-if="tickerSearchState === 'error'" class="dash-error text-(--error) text-[.8rem]" role="alert">{{ tickerSearchError }} <BaseButton data-v-ui-52e31af6 type="button" @click="searchTicker">Coba lagi</BaseButton></p>
+        <p data-v-ui-52e31af6 v-else-if="tickerSearchActive && !tickerItems.length" class="dash-empty">Kode saham tidak ditemukan pada tanggal BEI EOD terbaru.</p>
+        <p data-v-ui-52e31af6 v-else-if="!marketRows.length" class="dash-empty">Belum ada ringkasan saham BEI yang tersimpan.</p>
+        <StockTicker data-v-ui-52e31af6 v-else :key="tickerSearchActive ? 'search' : 'browse'" :items="tickerItems" :active-symbol="selectedMarket?.symbol || ''" :has-more="!tickerSearchActive && tickerHasMore" :loading-more="tickerLoadingMore" @select="loadChart" @load-more="loadMoreStocks" />
+        <p data-v-ui-52e31af6 v-if="tickerError && !tickerSearchActive" class="dash-error text-(--error) text-[.8rem]" role="alert">{{ tickerError }} <BaseButton data-v-ui-52e31af6 type="button" @click="loadMoreStocks">Coba lagi</BaseButton></p>
       </section>
-      <section class="dash-market-card">
-        <div class="dash-section-head">
-          <div><h2>Histori penutupan BEI EOD</h2><p>Ringkasan penutupan harian tersimpan, bukan candle atau harga realtime.</p></div>
-          <span v-if="selectedMarket" class="dash-chip">{{ selectedMarket.symbol }} · {{ selectedMarket.source }}</span>
+      <section data-v-ui-52e31af6 class="dash-ihsg-card" aria-labelledby="ihsg-heading">
+        <div data-v-ui-52e31af6 class="dash-section-head">
+          <div data-v-ui-52e31af6><h2 data-v-ui-52e31af6 id="ihsg-heading">IHSG</h2><p data-v-ui-52e31af6>Indeks Harga Saham Gabungan</p></div>
+          <span data-v-ui-52e31af6 class="dash-chip bg-(--accent-soft) text-(--blue) p-[4px_8px] rounded-[7px] text-[.7rem] font-[700] whitespace-nowrap">IDX Composite</span>
         </div>
-        <p v-if="marketError" class="dash-error" role="alert">{{ marketError }}</p>
-        <template v-else>
-          <div v-if="chartState === 'loading'" class="dash-state">Memuat grafik...</div>
-          <p v-else-if="chartState === 'error'" class="dash-error" role="alert">{{ chartError }}</p>
-          <p v-else-if="chartState === 'empty'" class="dash-empty">Grafik memerlukan sedikitnya dua tanggal EOD; histori untuk saham ini belum cukup.</p>
-          <template v-else><p v-if="chartComparison" class="dash-disclaimer">Dua titik: penutupan sebelumnya (penutupan dikurangi selisih BEI) dan penutupan EOD. Bukan grafik intraday.</p><EquityCurve :class="'dash-chart-' + chartDirection" :points="chartRows" value-key="close_price" prefix="Rp " label="Grafik penutupan BEI" /></template>
-          <p v-if="!marketRows.length && !marketError" class="dash-empty">Belum ada ringkasan BEI EOD yang diimpor.</p>
-        </template>
-      </section>
-
-      <BeiEodSummary />
-
-      <section class="dash-signal-card">
-        <div class="dash-section-head">
-          <div><h2>Sinyal emiten</h2><p>Ringkasan seluruh emiten aktif di master; daftar di bawah adalah preview kandidat.</p></div>
-          <RouterLink to="/intelligence" class="dash-link">Lihat semua →</RouterLink>
+        <div data-v-ui-52e31af6 class="dash-chart-controls flex items-start justify-between gap-[8px_16px] flex-wrap min-h-[56px] mb-[12px]">
+          <ChartPeriodFilter data-v-ui-52e31af6 v-model="ihsgChartPeriod" label="Rentang grafik IHSG" today-label="Terbaru" />
+          <div data-v-ui-52e31af6 v-if="ihsgState === 'ready' && ihsgMetric" class="dash-chart-value grid [justify-items:end] gap-[2px] min-w-[0] text-(--muted) text-right" :class="ihsgMetric.direction" :title="`Penutupan ${formatDate(ihsgMetric.date)}${ihsgChange ? ` dibanding ${formatDate(ihsgChange.previousDate)}` : '; pembanding belum tersedia'}`"><strong data-v-ui-52e31af6>{{ formatNumber(ihsgMetric.close_price) }}</strong><span data-v-ui-52e31af6 v-if="ihsgChange">{{ ihsgChange.points > 0 ? '+' : '' }}{{ formatNumber(ihsgChange.points) }} ({{ ihsgChange.percent > 0 ? '+' : '' }}{{ formatNumber(ihsgChange.percent) }}%)</span><span data-v-ui-52e31af6 v-else>Pembanding belum tersedia</span></div>
         </div>
-        <p v-if="!marketCoverage" class="dash-disclaimer">Cakupan universe belum tersedia; total sinyal tidak ditampilkan agar tidak disalahartikan sebagai hitungan seluruh emiten.</p>
-        <div class="dash-signal-counts">
-          <div><strong class="signal-buy">{{ formatNumber(counts.buy) }}</strong><span>BUY</span></div>
-          <div><strong class="signal-hold">{{ formatNumber(counts.hold) }}</strong><span>HOLD</span></div>
-          <div><strong class="signal-sell">{{ formatNumber(counts.sell) }}</strong><span>SELL</span></div>
-          <div><strong class="signal-none">{{ formatNumber(counts.none) }}</strong><span>NO SIGNAL</span></div>
+        <ChartLoadingState data-v-ui-52e31af6 v-if="ihsgState === 'loading'" message="Memuat grafik IHSG..." />
+        <div data-v-ui-52e31af6 v-else-if="ihsgState === 'error' || ihsgState === 'denied'" class="dash-ihsg-empty grid [align-content:center] [justify-items:start] gap-[8px] min-h-[150px] text-(--muted) text-[.8rem]" role="alert">
+          <strong data-v-ui-52e31af6>Data IHSG tidak dapat dimuat</strong><p data-v-ui-52e31af6>{{ ihsgError }}</p><BaseButton data-v-ui-52e31af6 type="button" @click="loadDashboard">Coba lagi</BaseButton>
         </div>
-        <p v-if="signalError" class="dash-error" role="alert">{{ signalError }}</p>
-        <div v-else-if="!rankedSignals.length" class="dash-empty">
-          Belum ada sinyal yang dipublikasikan. Kandidat akan tampil setelah pipeline analisis menyimpan hasil valid.
+        <div data-v-ui-52e31af6 v-else-if="ihsgState === 'ready'" class="dash-ihsg-content">
+          <div data-v-ui-52e31af6 class="dash-chart-plot min-w-[0]">
+            <EquityCurve data-v-ui-52e31af6 v-if="visibleIhsgChart.length" :key="ihsgChartPeriod" :class="'dash-chart-' + (ihsgMetric?.direction || 'neutral')" :points="visibleIhsgChart" :show-last-value="false" animate value-key="close_price" label="Grafik historis penutupan IHSG dalam poin" />
+            <ChartEmptyState data-v-ui-52e31af6 v-else message="Data IHSG tidak tersedia pada rentang yang dipilih." />
+          </div>
+          <p data-v-ui-52e31af6 v-if="ihsgChartPeriod === 'today' && visibleIhsgChart.length > 1" class="dash-chart-note">Perbandingan dua penutupan IHSG terakhir yang tersimpan.</p>
+          <p data-v-ui-52e31af6 v-else-if="ihsgChartPeriod !== 'today' && visibleIhsgChart.length < Number(ihsgChartPeriod)" class="dash-chart-note">Hanya {{ visibleIhsgChart.length }} tanggal IHSG tersedia dari {{ ihsgChartPeriod }} hari yang dipilih.</p>
+          <p data-v-ui-52e31af6 v-else-if="visibleIhsgChart.length === 1" class="dash-chart-note">Satu titik penutupan harian; data pergerakan intraday belum tersedia.</p>
+          <div data-v-ui-52e31af6 class="dash-source-block mt-[auto]">
+            <p data-v-ui-52e31af6 class="dash-source-meta m-[6px_0] text-(--muted) text-[.8rem] leading-[1.5]">Sumber: {{ ihsgRows[0].source }} · Historis</p>
+            <a data-v-ui-52e31af6 class="dash-source-link text-(--blue) text-[.8rem] font-[600]" href="https://www.idx.co.id/id/data-pasar/ringkasan-perdagangan/ringkasan-indeks/" target="_blank" rel="noopener noreferrer">Lihat ringkasan indeks BEI ↗</a>
+          </div>
         </div>
-        <div v-else class="dash-recommendations">
-          <details v-for="item in rankedSignals" :key="item.symbol + ':' + item.source">
-            <summary>
-              <strong>{{ item.symbol }}</strong>
-              <span class="dash-badge" :class="'badge-' + signalClass(item.signal)">{{ item.signal }}</span>
-              <span class="dash-score">{{ item.score == null ? '—' : formatNumber(item.score) }}</span>
-            </summary>
-            <div class="dash-reason">
-              <p v-for="reason in item.rationale || []" :key="reason">{{ reason }}</p>
-              <p v-for="risk in item.risk_notes || []" :key="risk" class="risk-note">Risiko: {{ risk }}</p>
-              <small>Data {{ formatDate(item.market_date) }} · {{ item.source }} · Probabilitas {{ item.confidence == null ? 'belum dikalibrasi' : formatNumber(item.confidence) + '%' }}</small>
-            </div>
-          </details>
+        <div data-v-ui-52e31af6 v-else class="dash-ihsg-empty grid [align-content:center] [justify-items:start] gap-[8px] min-h-[150px] text-(--muted) text-[.8rem]" role="status">
+          <strong data-v-ui-52e31af6>Belum tersedia</strong>
+          <p data-v-ui-52e31af6>Data historis IHSG (^JKSE) belum tersimpan di aplikasi.</p>
+          <ChartEmptyState data-v-ui-52e31af6 message="Belum ada data IHSG untuk digambar." />
+          <a data-v-ui-52e31af6 href="https://www.idx.co.id/id/data-pasar/ringkasan-perdagangan/ringkasan-indeks/" target="_blank" rel="noopener noreferrer">Lihat ringkasan indeks BEI ↗</a>
         </div>
-        <p class="dash-disclaimer">Skor menggabungkan heuristik teknikal/fundamental dengan sentimen judul berita berbobot 10% bila tersedia. Ini bukan prediksi ML terlatih atau probabilitas keberhasilan.</p>
       </section>
 
-      <div class="dash-support-grid">
-        <FavoriteList />
-        <DataStatus />
-      </div>
+      <section data-v-ui-52e31af6 class="dash-market-card">
+        <div data-v-ui-52e31af6 class="dash-section-head">
+          <div data-v-ui-52e31af6><h2 data-v-ui-52e31af6>GRAFIK SAHAM BEI EOD</h2><p data-v-ui-52e31af6>Penutupan harian historis yang tersimpan</p></div>
+          <span data-v-ui-52e31af6 v-if="selectedMarket" class="dash-chip bg-(--accent-soft) text-(--blue) p-[4px_8px] rounded-[7px] text-[.7rem] font-[700] whitespace-nowrap">{{ selectedMarket.symbol }} · {{ selectedMarket.source }}</span>
+        </div>
+        <div data-v-ui-52e31af6 class="dash-chart-controls flex items-start justify-between gap-[8px_16px] flex-wrap min-h-[56px] mb-[12px]">
+          <ChartPeriodFilter data-v-ui-52e31af6 v-model="stockChartPeriod" label="Rentang grafik saham" today-label="Terbaru" />
+          <div data-v-ui-52e31af6 v-if="chartState === 'ready' && !eodDatesError && stockMetric" class="dash-chart-value grid [justify-items:end] gap-[2px] min-w-[0] text-(--muted) text-right" :class="stockMetric.direction" :title="`Penutupan ${formatDate(stockMetric.date)}${stockMetric.change?.previousDate ? ` dibanding ${formatDate(stockMetric.change.previousDate)}` : stockMetric.change ? '; perubahan harian BEI' : '; pembanding belum tersedia'}`"><strong data-v-ui-52e31af6>Rp {{ formatNumber(stockMetric.close_price) }}</strong><span data-v-ui-52e31af6 v-if="!stockMetric.change">Pembanding belum tersedia</span></div>
+        </div>
+        <p data-v-ui-52e31af6 v-if="marketError" class="dash-error text-(--error) text-[.8rem]" role="alert">{{ marketError }}</p>
+        <div data-v-ui-52e31af6 v-else class="dash-stock-content">
+          <div data-v-ui-52e31af6 class="dash-chart-plot min-w-[0]">
+            <ChartLoadingState data-v-ui-52e31af6 v-if="chartState === 'loading'" />
+            <p data-v-ui-52e31af6 v-else-if="eodDatesError" class="dash-chart-error grid [place-items:center] [aspect-ratio:600/240] m-[0_0_calc(8px_+_1.2em)] text-(--error) text-center" role="alert">{{ eodDatesError }} <BaseButton data-v-ui-52e31af6 type="button" @click="loadDashboard">Coba lagi</BaseButton></p>
+            <p data-v-ui-52e31af6 v-else-if="chartState === 'error'" class="dash-chart-error grid [place-items:center] [aspect-ratio:600/240] m-[0_0_calc(8px_+_1.2em)] text-(--error) text-center" role="alert">{{ chartError }}</p>
+            <ChartEmptyState data-v-ui-52e31af6 v-else-if="chartState === 'empty'" message="Histori BEI EOD untuk saham ini belum tersimpan." />
+            <ChartEmptyState data-v-ui-52e31af6 v-else-if="!visibleStockChart.length" message="Data saham tidak tersedia pada rentang yang dipilih." />
+            <EquityCurve data-v-ui-52e31af6 v-else :key="`${selectedMarket?.symbol}:${stockChartPeriod}`" :class="'dash-chart-' + chartDirection" :points="visibleStockChart" animate show-first-value value-key="close_price" prefix="Rp " label="Grafik historis penutupan saham BEI EOD" />
+          </div>
+          <div data-v-ui-52e31af6 class="dash-chart-note-slot min-h-[32px]"><p data-v-ui-52e31af6 v-if="chartState === 'ready' && !eodDatesError && stockChartPeriod === 'today' && visibleStockChart.length > 1" class="dash-chart-note">Perbandingan dua penutupan saham terakhir yang tersimpan.</p><p data-v-ui-52e31af6 v-else-if="chartState === 'ready' && !eodDatesError && stockChartPeriod !== 'today' && stockPeriodDates.length < Number(stockChartPeriod)" class="dash-chart-note">Hanya {{ stockPeriodDates.length }} tanggal bursa yang tersedia dari {{ stockChartPeriod }} hari yang dipilih.</p><p data-v-ui-52e31af6 v-else-if="chartState === 'ready' && !eodDatesError && stockChartPeriod !== 'today' && visibleStockChart.length < stockPeriodDates.length" class="dash-chart-note">Data saham tersedia untuk {{ visibleStockChart.length }} dari {{ stockPeriodDates.length }} tanggal bursa terpilih.</p><p data-v-ui-52e31af6 v-else-if="chartState === 'ready' && !eodDatesError && visibleStockChart.length === 1" class="dash-chart-note">Satu titik penutupan harian; data pergerakan intraday belum tersedia.</p></div>
+          <div data-v-ui-52e31af6 class="dash-source-block mt-[auto]">
+            <p data-v-ui-52e31af6 v-if="selectedMarket" class="dash-source-meta m-[6px_0] text-(--muted) text-[.8rem] leading-[1.5]">Sumber: {{ selectedMarket.source }} · Historis</p>
+            <a data-v-ui-52e31af6 class="dash-source-link text-(--blue) text-[.8rem] font-[600]" href="https://www.idx.co.id/id/data-pasar/ringkasan-perdagangan/ringkasan-saham/" target="_blank" rel="noopener noreferrer">Lihat ringkasan saham BEI ↗</a>
+          </div>
+        </div>
+      </section>
+
+
+
     </div>
-    <p v-if="profileError" class="dash-error" role="alert">Profil: {{ profileError }}</p>
-    <p v-if="refreshedAt" class="dash-updated">Pembaruan halaman: {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) }} WIB</p>
+    <p data-v-ui-52e31af6 v-if="profileError" class="dash-error text-(--error) text-[.8rem]" role="alert">Profil: {{ profileError }}</p>
   </section>
 </template>
-
-<style scoped>
-.compact-dashboard{max-width:1500px;margin:0 auto;padding:4px 0 22px}
-.dash-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}
-.dash-head h1{font-size:clamp(1.65rem,2.3vw,2.15rem);letter-spacing:-.045em;margin:5px 0}
-.dash-description,.dash-section-head p{margin:0;color:var(--muted);font-size:.82rem;line-height:1.45}
-.dash-refresh{background:var(--blue);color:var(--button-text);border:1px solid var(--blue);border-radius:8px;padding:8px 13px;font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap}
-.dash-refresh:disabled{opacity:.55;cursor:wait}
-.dash-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:14px;align-items:start}
-.dash-ticker-section,.dash-market-card,.dash-signal-card,.dash-support-grid>:deep(.favorite-panel),.dash-support-grid>:deep(.panel){min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;max-width:none}
-.dash-ticker-section{grid-column:1/-1;min-width:0;background:transparent}
-.dash-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
-.dash-section-head h2{font-size:.98rem;margin:0 0 4px;letter-spacing:-.02em}
-.dash-chip{background:var(--accent-soft);color:var(--blue);padding:4px 8px;border-radius:7px;font-size:.7rem;font-weight:700;white-space:nowrap}
-.dash-link{font-size:.75rem;color:var(--blue);text-decoration:none;white-space:nowrap}
-.dash-signal-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
-.dash-signal-counts div{background:var(--app-bg);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
-.dash-signal-counts strong{display:block;font-size:1.15rem;line-height:1.2}
-.dash-signal-counts span{display:block;color:var(--muted);font-size:.65rem;margin-top:3px}
-.signal-buy{color:#16a34a}.signal-hold{color:var(--muted)}.signal-sell{color:#dc2626}.signal-none{color:var(--muted)}
-.dash-recommendations{display:grid}
-.dash-recommendations details{border-top:1px solid var(--line);padding:9px 0}
-.dash-recommendations summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;font-size:.82rem}
-.dash-recommendations summary::-webkit-details-marker{display:none}
-.dash-recommendations summary:after{content:'⌄';color:var(--muted);margin-left:auto}
-.dash-badge{font-size:.65rem;font-weight:800;padding:3px 7px;border-radius:99px;background:var(--accent-soft)}
-.badge-buy{color:#15803d;background:#dcfce7}.badge-hold{color:var(--muted);background:var(--line)}.badge-sell{color:#b91c1c;background:#fee2e2}.badge-no-signal{color:var(--muted)}
-.dash-score{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
-.dash-reason{padding:7px 10px 2px;color:var(--muted);font-size:.75rem;line-height:1.45}
-.dash-reason p{margin:4px 0}.dash-reason small{display:block;margin-top:7px}
-.risk-note{color:var(--error)}
-.dash-disclaimer,.dash-updated{font-size:.68rem;color:var(--muted);line-height:1.4;margin:10px 0 0}
-.dash-empty,.dash-state{color:var(--muted);font-size:.8rem;padding:14px 4px}
-.dash-error{color:var(--error);font-size:.8rem}
-.ticker-search{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-size:.75rem}
-.ticker-search label{color:var(--muted);font-weight:600}
-.ticker-search input{min-width:180px;max-width:240px;flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink)}
-.ticker-search button{padding:7px 10px;border:1px solid var(--line);border-radius:7px;color:var(--blue);text-decoration:none}
-.ticker-search button:disabled{opacity:.55;cursor:wait}
-.dash-chart-positive :deep(.chart-line){stroke:var(--market-up)}.dash-chart-positive :deep(.chart-area){fill:var(--market-up)}
-.dash-chart-negative :deep(.chart-line){stroke:var(--market-down)}.dash-chart-negative :deep(.chart-area){fill:var(--market-down)}
-.dash-chart-neutral :deep(.chart-line){stroke:var(--muted)}.dash-chart-neutral :deep(.chart-area){fill:var(--muted)}
-.dash-market-picker{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:.7rem;color:var(--muted)}
-.dash-market-picker button{border:1px solid var(--line);border-radius:6px;padding:4px 7px;text-decoration:none;color:var(--muted);font-size:.68rem}
-.dash-market-picker button.active{background:var(--accent-soft);border-color:var(--blue);color:var(--blue)}
-.dash-support-grid{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);gap:14px;align-items:start}
-.dash-support-grid :deep(.favorite-panel),.dash-support-grid :deep(.panel){width:100%}
-.dash-support-grid :deep(.favorite-panel p),.dash-support-grid :deep(.panel p){font-size:.78rem}
-.dash-support-grid :deep(.data-status){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.dash-support-grid :deep(.data-status div){padding:9px}
-.dash-support-grid :deep(.data-status dd){font-size:.78rem}
-@media(max-width:1050px){.dash-layout{grid-template-columns:minmax(0,1fr)}.dash-support-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-@media(max-width:680px){.dash-head{align-items:center}.dash-layout{gap:10px}.dash-market-card,.dash-signal-card{padding:12px}.dash-support-grid{grid-template-columns:minmax(0,1fr)}.dash-signal-counts{gap:5px}.dash-signal-counts div{padding:7px}.dash-section-head{gap:6px}}
-</style>

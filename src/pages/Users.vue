@@ -1,4 +1,5 @@
 <script setup>
+import GlobalNotification from '../components/GlobalNotification.vue'
 // Daftar dan perubahan role tetap diautorisasi oleh backend.
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -77,32 +78,33 @@ async function savePermissions(role) {
 onMounted(load)
 </script>
 <template>
-  <section>
+  <section class="market-data-page min-w-0">
     <header class="page-heading">
       <div>
         <p class="eyebrow">ADMINISTRASI</p>
         <h1>Pengguna dan role</h1>
         <p class="intro">Lihat akun dan kelola penugasan role sesuai izin Anda.</p>
       </div>
-    </header><section class="panel"><p v-if="state === 'loading'">Memuat pengguna...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin administrasi.</p><p v-else-if="state === 'error'" role="alert">{{ error }} <button @click="load">Coba lagi</button></p><template v-else><p v-if="error" class="auth-error" role="alert">{{ error }}</p><p v-if="!profile.permissions.includes('user.view')">Akses daftar pengguna tidak tersedia untuk permission Anda.</p><p v-else-if="!users.length">Tidak ada pengguna pada halaman ini.</p><ul v-else class="admin-users"><li v-for="user in users" :key="user.id"><div><strong>{{ user.email }}</strong><small>{{ user.is_active ? 'Aktif' : 'Tidak aktif' }} - Role: {{ user.roles.join(', ') || 'Tidak ada' }}</small><button v-if="profile.permissions.includes('user.update')" class="user-status-button" :disabled="busy" @click="toggleStatus(user)">{{ user.is_active ? 'Nonaktifkan akun' : 'Aktifkan akun' }}</button></div><form v-if="profile.permissions.includes('role.manage')" @submit.prevent="save(user)"><fieldset :disabled="busy"><legend>Role pengguna</legend><label v-for="role in roles" :key="role.code"><input v-model="selected[user.id]" type="checkbox" :value="role.code"> {{ role.name }}</label><button class="action">Simpan role</button></fieldset></form></li></ul><div class="favorite-pagination"><button v-if="offset > 0" @click="offset -= 20; load()">Sebelumnya</button><button v-if="users.length === 20" @click="offset += 20; load()">Berikutnya</button></div></template></section><section v-if="state === 'ready' && profile.permissions.includes('role.manage')" class="panel"><h2>Permission per role</h2><p v-if="error" role="alert" class="auth-error">{{ error }}</p><p>Perubahan berlaku untuk semua pengguna dengan role tersebut. Permission dasar Super Admin dilindungi.</p><div v-for="role in roles" :key="role.code" class="role-editor"><div class="role-editor-header"><strong>{{ role.name }}</strong><button @click="editingRole = editingRole === role.code ? null : role.code">{{ editingRole === role.code ? 'Tutup' : 'Ubah permission' }}</button></div><form v-if="editingRole === role.code" @submit.prevent="savePermissions(role)"><fieldset :disabled="busy"><legend>Permission {{ role.name }}</legend><label v-for="permission in permissions" :key="permission.code"><input v-model="selectedPermissions[role.code]" type="checkbox" :value="permission.code"><span>{{ permission.code }}<small>{{ permission.description }}</small></span></label><button class="action">Simpan permission</button></fieldset></form></div></section>
-    <section v-if="state === 'ready' && profile.permissions.includes('issuer.classification.manage')" class="panel">
+    </header>
+    <GlobalNotification /><section class="panel bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px]"><p v-if="state === 'loading'">Memuat pengguna...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin administrasi.</p><p v-else-if="state === 'error'" role="alert">{{ error }} <BaseButton @click="load">Coba lagi</BaseButton></p><template v-else><p v-if="error" class="auth-error" role="alert">{{ error }}</p><p v-if="!profile.permissions.includes('user.view')">Akses daftar pengguna tidak tersedia untuk permission Anda.</p><p v-else-if="!users.length">Tidak ada pengguna pada halaman ini.</p><ul v-else class="admin-users [list-style:none] m-[0] p-[0]"><li v-for="user in users" :key="user.id"><div><strong>{{ user.email }}</strong><small>{{ user.is_active ? 'Aktif' : 'Tidak aktif' }} - Role: {{ user.roles.join(', ') || 'Tidak ada' }}</small><BaseButton v-if="profile.permissions.includes('user.update')" class="user-status-button [justify-self:start]" :disabled="busy" @click="toggleStatus(user)">{{ user.is_active ? 'Nonaktifkan akun' : 'Aktifkan akun' }}</BaseButton></div><form v-if="profile.permissions.includes('role.manage')" @submit.prevent="save(user)"><fieldset :disabled="busy"><legend>Role pengguna</legend><label v-for="role in roles" :key="role.code"><input v-model="selected[user.id]" type="checkbox" :value="role.code"> {{ role.name }}</label><BaseButton variant="primary" class="action">Simpan role</BaseButton></fieldset></form></li></ul><div class="favorite-pagination flex gap-[12px]"><BaseButton v-if="offset > 0" @click="offset -= 20; load()">Sebelumnya</BaseButton><BaseButton v-if="users.length === 20" @click="offset += 20; load()">Berikutnya</BaseButton></div></template></section><section v-if="state === 'ready' && profile.permissions.includes('role.manage')" class="panel bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px]"><h2>Permission per role</h2><p v-if="error" role="alert" class="auth-error">{{ error }}</p><p>Perubahan berlaku untuk semua pengguna dengan role tersebut. Permission dasar Super Admin dilindungi.</p><div v-for="role in roles" :key="role.code" class="role-editor [border-top:1px_solid_var(--line)] p-[16px_0]"><div class="role-editor-header flex justify-between gap-[12px] items-center"><strong>{{ role.name }}</strong><BaseButton @click="editingRole = editingRole === role.code ? null : role.code">{{ editingRole === role.code ? 'Tutup' : 'Ubah permission' }}</BaseButton></div><form v-if="editingRole === role.code" @submit.prevent="savePermissions(role)"><fieldset :disabled="busy"><legend>Permission {{ role.name }}</legend><label v-for="permission in permissions" :key="permission.code"><input v-model="selectedPermissions[role.code]" type="checkbox" :value="permission.code"><span>{{ permission.code }}<small>{{ permission.description }}</small></span></label><BaseButton variant="primary" class="action">Simpan permission</BaseButton></fieldset></form></div></section>
+    <section v-if="state === 'ready' && profile.permissions.includes('issuer.classification.manage')" class="panel bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px]">
       <h2>Review klasifikasi sektor issuer (IDX-IC)</h2>
       <p>Hanya evidence resmi yang boleh disetujui. Periksa issuer, sektor, masa berlaku, URL sumber, dan evidence sebelum memberi keputusan. Tidak ada klasifikasi otomatis dari ticker atau entry point XBRL.</p>
       <p v-if="!issuerClassifications.length">Tidak ada klasifikasi pending pada halaman ini.</p>
-      <article v-for="item in issuerClassifications" :key="item.id" class="role-editor">
+      <article v-for="item in issuerClassifications" :key="item.id" class="role-editor [border-top:1px_solid_var(--line)] p-[16px_0]">
         <strong>{{ item.symbol }} — {{ item.sector_code }} {{ item.sector_name }}</strong>
         <small>Efektif: {{ item.effective_from }} sampai {{ item.effective_to || 'seterusnya' }} · Available: {{ item.available_at }}</small>
         <small>Evidence: {{ item.evidence_ref }}</small>
         <a :href="item.source_url" target="_blank" rel="noopener noreferrer">Buka sumber resmi</a>
-        <label>Catatan review<textarea v-model="classificationNotes[item.id]" rows="2" maxlength="500" minlength="5" required :disabled="busy"></textarea></label>
-        <div class="role-editor-header">
-          <button :disabled="busy" @click="reviewIssuerClassification(item, 'approved')">Approve</button>
-          <button :disabled="busy" @click="reviewIssuerClassification(item, 'rejected')">Reject</button>
+        <label>Catatan review<BaseInput multiline v-model="classificationNotes[item.id]" rows="2" maxlength="500" minlength="5" required :disabled="busy"></BaseInput></label>
+        <div class="role-editor-header flex justify-between gap-[12px] items-center">
+          <BaseButton :disabled="busy" @click="reviewIssuerClassification(item, 'approved')">Approve</BaseButton>
+          <BaseButton :disabled="busy" @click="reviewIssuerClassification(item, 'rejected')">Reject</BaseButton>
         </div>
       </article>
-      <div class="favorite-pagination">
-        <button v-if="classificationOffset > 0" :disabled="busy" @click="classificationOffset -= 20; load()">Sebelumnya</button>
-        <button v-if="issuerClassifications.length === 20" :disabled="busy" @click="classificationOffset += 20; load()">Berikutnya</button>
+      <div class="favorite-pagination flex gap-[12px]">
+        <BaseButton v-if="classificationOffset > 0" :disabled="busy" @click="classificationOffset -= 20; load()">Sebelumnya</BaseButton>
+        <BaseButton v-if="issuerClassifications.length === 20" :disabled="busy" @click="classificationOffset += 20; load()">Berikutnya</BaseButton>
       </div>
     </section>
   </section></template>

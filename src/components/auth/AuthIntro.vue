@@ -9,7 +9,7 @@ defineEmits(['retry'])
       <p class="eyebrow">SELAMAT DATANG DI NEWBIE STOCKS</p>
       <h1>Mulai perjalanan investasimu dengan lebih terarah.</h1>
       <p class="intro">Ruang untuk memahami pasar saham Indonesia, mengelola portofolio, dan belajar melalui simulasi.</p>
-      <div class="notice"><span class="dot"></span><span v-if="status === 'loading'">Memeriksa koneksi aplikasi...</span><span v-else-if="status === 'ready'">Backend dan database terhubung</span><span v-else>Backend atau database belum siap. <button @click="$emit('retry')">Coba lagi</button></span></div>
+      <div class="notice"><span class="dot w-[8px] h-[8px] rounded-[50%] bg-(--teal) [flex:none]"></span><span v-if="status === 'loading'">Memeriksa koneksi aplikasi...</span><span v-else-if="status === 'ready'">Backend dan database terhubung</span><span v-else>Backend atau database belum siap. <button @click="$emit('retry')">Coba lagi</button></span></div>
     </section>
     <section class="cards" aria-label="Rencana fitur">
       <article><span>01 / PASAR</span><h2>Kenali pergerakan</h2><p>Data pasar dan informasi emiten akan tersedia pada tahap berikutnya.</p></article>

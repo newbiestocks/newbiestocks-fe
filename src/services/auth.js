@@ -1,13 +1,18 @@
+import { clearQueryCache } from '../shared/queryCache.js'
 // Semua request sesi menggunakan origin yang sama melalui proxy Vite.
 async function request(path, options = {}) {
+  if (options.method && options.method !== 'GET') clearQueryCache()
   const response = await fetch(`/api/v1/auth/${path}`, { ...options, credentials: 'same-origin' })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     const error = new Error(typeof body.detail === 'string' ? body.detail : 'Tidak dapat menghubungi server')
     error.status = response.status
+    if ([401, 403].includes(response.status)) clearQueryCache()
     throw error
   }
-  return (await response.json()).data
+  const data = (await response.json()).data
+  if (options.method && options.method !== 'GET') clearQueryCache()
+  return data
 }
 export const auth = {
   me: () => request('me'),

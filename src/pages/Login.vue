@@ -1,4 +1,5 @@
 <script setup>
+import GlobalNotification from '../components/GlobalNotification.vue'
 // Halaman ini hanya menampilkan status fondasi, bukan data pasar.
 import { ref, onMounted } from 'vue'
 import AuthIntro from '../components/auth/AuthIntro.vue'
@@ -54,7 +55,8 @@ async function checkStatus() {
 onMounted(() => { checkStatus(); restoreSession() })
 </script>
 <template>
-  <main class="page">
+  <main class="page relative">
+    <div class="absolute inset-x-4 top-4 z-[60]"><GlobalNotification /></div>
     <header class="header"><span class="brand-mark">N</span><strong>Newbie Stocks</strong><span class="tag">FONDASI</span></header>
     <AuthIntro :status="status" @retry="checkStatus" />
     <AuthForm v-model:email="email" v-model:password="password" v-model:confirmation-password="confirmationPassword" :user="user" :registering="registering" :busy="busy" :auth-error="authError" @submit="registering ? register() : login()" @toggle="toggleForm" @logout="logout" />

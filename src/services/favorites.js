@@ -10,7 +10,15 @@ async function request(path = '', options = {}) {
   return (await response.json()).data
 }
 export const favorites = {
-  list: (offset = 0) => request(`?limit=20&offset=${offset}`),
+  list: (offset = 0, limit = 20) => request(`?limit=${limit}&offset=${offset}`),
+  async listAll() {
+    const result = []
+    while (true) {
+      const page = await request(`?limit=100&offset=${result.length}`)
+      result.push(...page)
+      if (page.length < 100) return result
+    }
+  },
   add: (symbol) => request('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol }) }),
   remove: (symbol) => request(`/${encodeURIComponent(symbol)}`, { method: 'DELETE' }),
 }

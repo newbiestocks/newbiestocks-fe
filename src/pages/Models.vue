@@ -1,4 +1,5 @@
 <script setup>
+import GlobalNotification from '../components/GlobalNotification.vue'
 // Metrik di sini adalah evaluasi historis agregat, bukan confidence prediksi.
 import { onMounted, ref } from 'vue'
 import { getModels, previewModel } from '../services/models'
@@ -21,51 +22,43 @@ async function preview(id) {
 onMounted(load)
 </script>
 <template>
-  <section>
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">RISET</p>
-        <h1>Registry model</h1>
-        <p class="intro">Model riset belum dikalibrasi dan tidak menghasilkan sinyal atau rekomendasi.</p>
+  <section data-v-ui-e5d03843 class="market-data-page min-w-0">
+    <header data-v-ui-e5d03843 class="page-heading">
+      <div data-v-ui-e5d03843>
+        <p data-v-ui-e5d03843 class="eyebrow">RISET</p>
+        <h1 data-v-ui-e5d03843>Registry model</h1>
+        <p data-v-ui-e5d03843 class="intro">Model riset belum dikalibrasi dan tidak menghasilkan sinyal atau rekomendasi.</p>
       </div>
-    </header><section class="panel"><p>Training dijalankan secara terpisah oleh operator dengan data point-in-time. Akurasi, balanced accuracy, F1, dan Brier adalah metrik evaluasi historis, bukan confidence prediksi dan bukan jaminan hasil. Model hanya layak ditinjau lebih lanjut bila walk-forward memiliki cukup fold dan mengungguli baseline mayoritas.</p><p v-if="state === 'loading'">Memuat model...</p><p v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin melihat model.</p><p v-else-if="state === 'error'" role="alert">{{ error }} <button @click="load">Coba lagi</button></p><template v-else><p v-if="!rows.length">Belum ada model riset yang terdaftar.</p><article v-for="model in rows" :key="model.id" class="model-card"><h2>{{ model.version }}</h2><p>{{ model.symbol }} - {{ model.source }} - {{ model.model_type }} - {{ model.status }}</p><p>Feature: {{ model.feature_version }} - Cutoff: {{ time(model.training_cutoff) }}</p><p>Train: {{ model.evaluation.train_start }} – {{ model.evaluation.train_end }} ({{ model.evaluation.train_samples }} sampel)<br>Test: {{ model.evaluation.test_start }} – {{ model.evaluation.test_end }} ({{ model.evaluation.test_samples }} sampel)</p><p>Akurasi holdout: {{ model.evaluation.accuracy }} · Balanced accuracy: {{ model.evaluation.balanced_accuracy ?? '—' }} · F1 positif: {{ model.evaluation.f1_positive ?? '—' }} · Baseline mayoritas: {{ model.evaluation.majority_baseline_accuracy }} · Brier belum dikalibrasi: {{ model.evaluation.brier_uncalibrated }}</p><p>Kalibrasi: {{ model.evaluation.calibration }} - Validasi: {{ model.evaluation.validation }}</p>
-            <section v-if="model.evaluation.walk_forward" class="model-evaluation">
-              <h3>Walk-forward evaluation</h3>
-              <p>Status: {{ model.evaluation.walk_forward.status }} · Fold dievaluasi: {{ model.evaluation.walk_forward.evaluated_fold_count }} / {{ model.evaluation.walk_forward.fold_count }} · OOF samples: {{ model.evaluation.walk_forward.out_of_fold_samples }}</p>
-              <p>Weighted accuracy: {{ model.evaluation.walk_forward.weighted_accuracy ?? 'Belum cukup data' }} · Mengungguli baseline: {{ model.evaluation.walk_forward.beats_majority_baseline ? 'Ya' : 'Belum' }} · Majority baseline: {{ model.evaluation.walk_forward.weighted_majority_baseline_accuracy ?? 'Belum tersedia' }} · Brier: {{ model.evaluation.walk_forward.weighted_brier_uncalibrated ?? 'Belum tersedia' }}</p>
-              <div v-if="model.evaluation.walk_forward.folds?.length" class="market-table-wrap">
-                <table><thead><tr><th>Fold</th><th>Status</th><th>Train</th><th>Test</th><th>Accuracy</th><th>Baseline</th><th>Brier</th></tr></thead>
-                  <tbody><tr v-for="fold in model.evaluation.walk_forward.folds" :key="fold.fold">
-                    <td>{{ fold.fold }}</td><td>{{ fold.status }}</td>
-                    <td>{{ fold.train_samples ?? '-' }}</td><td>{{ fold.test_samples ?? '-' }}</td>
-                    <td>{{ fold.accuracy ?? '-' }}</td><td>{{ fold.majority_baseline_accuracy ?? '-' }}</td><td>{{ fold.brier_uncalibrated ?? '-' }}</td>
+    </header>
+    <GlobalNotification /><section data-v-ui-e5d03843 class="panel bg-(--surface) [border:1px_solid_var(--line)] rounded-[14px] p-[22px] m-[20px_0] max-w-[960px]"><p data-v-ui-e5d03843>Training dijalankan secara terpisah oleh operator dengan data point-in-time. Akurasi, balanced accuracy, F1, dan Brier adalah metrik evaluasi historis, bukan confidence prediksi dan bukan jaminan hasil. Model hanya layak ditinjau lebih lanjut bila walk-forward memiliki cukup fold dan mengungguli baseline mayoritas.</p><p data-v-ui-e5d03843 v-if="state === 'loading'">Memuat model...</p><p data-v-ui-e5d03843 v-else-if="state === 'denied'" role="alert">Anda tidak memiliki izin melihat model.</p><p data-v-ui-e5d03843 v-else-if="state === 'error'" role="alert">{{ error }} <BaseButton data-v-ui-e5d03843 @click="load">Coba lagi</BaseButton></p><template v-else><p data-v-ui-e5d03843 v-if="!rows.length">Belum ada model riset yang terdaftar.</p><article data-v-ui-e5d03843 v-for="model in rows" :key="model.id" class="model-card [border-top:1px_solid_var(--line)] p-[16px_0]"><h2 data-v-ui-e5d03843>{{ model.version }}</h2><p data-v-ui-e5d03843>{{ model.symbol }} - {{ model.source }} - {{ model.model_type }} - {{ model.status }}</p><p data-v-ui-e5d03843>Feature: {{ model.feature_version }} - Cutoff: {{ time(model.training_cutoff) }}</p><p data-v-ui-e5d03843>Train: {{ model.evaluation.train_start }} – {{ model.evaluation.train_end }} ({{ model.evaluation.train_samples }} sampel)<br data-v-ui-e5d03843>Test: {{ model.evaluation.test_start }} – {{ model.evaluation.test_end }} ({{ model.evaluation.test_samples }} sampel)</p><p data-v-ui-e5d03843>Akurasi holdout: {{ model.evaluation.accuracy }} · Balanced accuracy: {{ model.evaluation.balanced_accuracy ?? '—' }} · F1 positif: {{ model.evaluation.f1_positive ?? '—' }} · Baseline mayoritas: {{ model.evaluation.majority_baseline_accuracy }} · Brier belum dikalibrasi: {{ model.evaluation.brier_uncalibrated }}</p><p data-v-ui-e5d03843>Kalibrasi: {{ model.evaluation.calibration }} - Validasi: {{ model.evaluation.validation }}</p>
+            <section data-v-ui-e5d03843 v-if="model.evaluation.walk_forward" class="model-evaluation">
+              <h3 data-v-ui-e5d03843>Walk-forward evaluation</h3>
+              <p data-v-ui-e5d03843>Status: {{ model.evaluation.walk_forward.status }} · Fold dievaluasi: {{ model.evaluation.walk_forward.evaluated_fold_count }} / {{ model.evaluation.walk_forward.fold_count }} · OOF samples: {{ model.evaluation.walk_forward.out_of_fold_samples }}</p>
+              <p data-v-ui-e5d03843>Weighted accuracy: {{ model.evaluation.walk_forward.weighted_accuracy ?? 'Belum cukup data' }} · Mengungguli baseline: {{ model.evaluation.walk_forward.beats_majority_baseline ? 'Ya' : 'Belum' }} · Majority baseline: {{ model.evaluation.walk_forward.weighted_majority_baseline_accuracy ?? 'Belum tersedia' }} · Brier: {{ model.evaluation.walk_forward.weighted_brier_uncalibrated ?? 'Belum tersedia' }}</p>
+              <div data-v-ui-e5d03843 v-if="model.evaluation.walk_forward.folds?.length" class="market-table-wrap overflow-x-auto max-w-[100%]">
+                <table data-v-ui-e5d03843><thead data-v-ui-e5d03843><tr data-v-ui-e5d03843><th data-v-ui-e5d03843>Fold</th><th data-v-ui-e5d03843>Status</th><th data-v-ui-e5d03843>Train</th><th data-v-ui-e5d03843>Test</th><th data-v-ui-e5d03843>Accuracy</th><th data-v-ui-e5d03843>Baseline</th><th data-v-ui-e5d03843>Brier</th></tr></thead>
+                  <tbody data-v-ui-e5d03843><tr data-v-ui-e5d03843 v-for="fold in model.evaluation.walk_forward.folds" :key="fold.fold">
+                    <td data-v-ui-e5d03843>{{ fold.fold }}</td><td data-v-ui-e5d03843>{{ fold.status }}</td>
+                    <td data-v-ui-e5d03843>{{ fold.train_samples ?? '-' }}</td><td data-v-ui-e5d03843>{{ fold.test_samples ?? '-' }}</td>
+                    <td data-v-ui-e5d03843>{{ fold.accuracy ?? '-' }}</td><td data-v-ui-e5d03843>{{ fold.majority_baseline_accuracy ?? '-' }}</td><td data-v-ui-e5d03843>{{ fold.brier_uncalibrated ?? '-' }}</td>
                   </tr></tbody>
                 </table>
               </div>
             </section>
-            <section v-if="model.evaluation.deployment_gate" class="model-evaluation deployment-gate" aria-label="Kelayakan produksi model">
-              <h3>Gerbang kesiapan produksi</h3>
-              <strong class="deployment-blocked">TERKUNCI · RESEARCH ONLY</strong>
-              <p>Model ini belum boleh digunakan untuk menerbitkan sinyal atau rekomendasi.</p>
-              <ul><li v-for="reason in model.evaluation.deployment_gate.blocking_reasons" :key="reason">{{ blockerLabel(reason) }}</li></ul>
+            <section data-v-ui-e5d03843 v-if="model.evaluation.deployment_gate" class="model-evaluation deployment-gate m-[12px_0] p-[12px] [border:1px_solid_var(--line)] rounded-[10px] bg-(--app-bg)" aria-label="Kelayakan produksi model">
+              <h3 data-v-ui-e5d03843>Gerbang kesiapan produksi</h3>
+              <strong data-v-ui-e5d03843 class="deployment-blocked inline-flex m-[2px_0_5px] [color:var(--warning,#d97706)] text-[.72rem] font-[800] tracking-[.03em]">TERKUNCI · RESEARCH ONLY</strong>
+              <p data-v-ui-e5d03843>Model ini belum boleh digunakan untuk menerbitkan sinyal atau rekomendasi.</p>
+              <ul data-v-ui-e5d03843><li data-v-ui-e5d03843 v-for="reason in model.evaluation.deployment_gate.blocking_reasons" :key="reason">{{ blockerLabel(reason) }}</li></ul>
             </section>
-            <p>{{ model.evaluation.limitations }}</p>
-            <button class="action" :disabled="previewing !== null" @click="preview(model.id)">{{ previewing === model.id ? 'Menghitung...' : 'Preview riset (belum dikalibrasi)' }}</button>
-            <p v-if="previewErrors[model.id]" role="alert" class="auth-error">{{ previewErrors[model.id] }}</p>
-            <section v-if="previews[model.id]" class="model-evaluation">
-              <h3>Preview probabilitas riset</h3>
-              <p><strong>{{ previews[model.id].probability_up_5_observations_uncalibrated }}</strong> — probabilitas arah naik lima observasi yang belum dikalibrasi.</p>
-              <p>As of: {{ time(previews[model.id].as_of) }} · Candle terakhir: {{ previews[model.id].latest_market_date }}</p>
-              <p>Return 5: {{ previews[model.id].features.return_5 }} · Return 20: {{ previews[model.id].features.return_20 }} · SMA5/SMA20: {{ previews[model.id].features.sma_5_over_20 }}</p>
-              <small>Artifact SHA-256: {{ previews[model.id].artifact_hash }}</small>
-              <p role="note">Ini bukan confidence, sinyal BUY/HOLD/SELL, rekomendasi, atau prediksi produksi.</p>
-            </section><small>Dataset SHA-256: {{ model.dataset_hash }}<br>Artifact SHA-256: {{ model.artifact_hash }}</small></article><div class="favorite-pagination"><button v-if="offset > 0" @click="offset -= 20; load()">Sebelumnya</button><button v-if="rows.length === 20" @click="offset += 20; load()">Berikutnya</button></div></template></section></section></template>
-
-
-<style scoped>
-.deployment-gate{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--app-bg)}
-.deployment-gate h3{margin:0 0 7px;font-size:.82rem}
-.deployment-blocked{display:inline-flex;margin:2px 0 5px;color:var(--warning,#d97706);font-size:.72rem;font-weight:800;letter-spacing:.03em}
-.deployment-gate p,.deployment-gate ul{color:var(--muted);font-size:.72rem;line-height:1.5}
-.deployment-gate ul{margin:6px 0 0;padding-left:18px}
-</style>
+            <p data-v-ui-e5d03843>{{ model.evaluation.limitations }}</p>
+            <BaseButton data-v-ui-e5d03843 variant="primary" class="action" :disabled="previewing !== null" @click="preview(model.id)">{{ previewing === model.id ? 'Menghitung...' : 'Preview riset (belum dikalibrasi)' }}</BaseButton>
+            <p data-v-ui-e5d03843 v-if="previewErrors[model.id]" role="alert" class="auth-error">{{ previewErrors[model.id] }}</p>
+            <section data-v-ui-e5d03843 v-if="previews[model.id]" class="model-evaluation">
+              <h3 data-v-ui-e5d03843>Preview probabilitas riset</h3>
+              <p data-v-ui-e5d03843><strong data-v-ui-e5d03843>{{ previews[model.id].probability_up_5_observations_uncalibrated }}</strong> — probabilitas arah naik lima observasi yang belum dikalibrasi.</p>
+              <p data-v-ui-e5d03843>As of: {{ time(previews[model.id].as_of) }} · Candle terakhir: {{ previews[model.id].latest_market_date }}</p>
+              <p data-v-ui-e5d03843>Return 5: {{ previews[model.id].features.return_5 }} · Return 20: {{ previews[model.id].features.return_20 }} · SMA5/SMA20: {{ previews[model.id].features.sma_5_over_20 }}</p>
+              <small data-v-ui-e5d03843>Artifact SHA-256: {{ previews[model.id].artifact_hash }}</small>
+              <p data-v-ui-e5d03843 role="note">Ini bukan confidence, sinyal BUY/HOLD/SELL, rekomendasi, atau prediksi produksi.</p>
+            </section><small data-v-ui-e5d03843>Dataset SHA-256: {{ model.dataset_hash }}<br data-v-ui-e5d03843>Artifact SHA-256: {{ model.artifact_hash }}</small></article><div data-v-ui-e5d03843 class="favorite-pagination flex gap-[12px]"><BaseButton data-v-ui-e5d03843 v-if="offset > 0" @click="offset -= 20; load()">Sebelumnya</BaseButton><BaseButton data-v-ui-e5d03843 v-if="rows.length === 20" @click="offset += 20; load()">Berikutnya</BaseButton></div></template></section></section></template>

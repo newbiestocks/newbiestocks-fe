@@ -1,30 +1,24 @@
+import { dismissNotification } from '../shared/notifications.js'
+import { clearQueryCache, queryVersion } from '../shared/queryCache.js'
 // Store sesi: profil, permission, dan preferensi akun dibagi ke seluruh aplikasi.
 import { defineStore } from 'pinia'
-import { auth } from '../services/auth'
-import { settings } from '../services/settings'
+import { auth } from '../services/auth.js'
+import { settings } from '../services/settings.js'
 
 const THEME_KEY = 'newbiestocks-theme'
 const RECHECK_MS = 60_000
 const systemTheme = () => (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-const DEFAULT_MARKET_PROVIDER_PREFERENCES = {
-  primary_provider: 'bei_delayed',
-  api_co_id_enabled: false,
-  api_co_id_mode: 'candidate',
-  api_co_id_verify: true,
-  api_co_id_auto: true,
-  api_co_id_max_candidates: 20,
-}
-
 export const useSessionStore = defineStore('session', {
   state: () => ({
     profile: null,
+    profileVersion: '',
+    themeVersion: '',
     checkedAt: 0,
     theme: localStorage.getItem(THEME_KEY) || systemTheme(),
     themeLoaded: false,
     themeBusy: false,
     themeError: '',
     sourcePreferences: { price_source: null, fundamental_source: null },
-    marketProviderPreferences: { ...DEFAULT_MARKET_PROVIDER_PREFERENCES },
   }),
   getters: {
     can: state => permission => !!state.profile?.permissions?.includes(permission),
@@ -40,25 +34,28 @@ export const useSessionStore = defineStore('session', {
       this.checkedAt = Date.now()
     },
     async loadProfile(force = false) {
-      if (this.profile && !force) return this.profile
-      this.profile = await auth.profile()
+      if (this.profile && !force && this.profileVersion === queryVersion('account')) return this.profile
+      const version = queryVersion('account')
+      const profile = await auth.profile()
+      if (version !== queryVersion('account')) throw new DOMException('Session changed', 'AbortError')
+      // Forced permission checks preserve loaded data unless the identity/permissions changed.
+      if (this.profile && (this.profile.id !== profile.id || JSON.stringify([...(this.profile.permissions || [])].sort()) !== JSON.stringify([...(profile.permissions || [])].sort()))) clearQueryCache()
+      this.profile = profile; this.profileVersion = queryVersion('account')
       return this.profile
     },
     async loadTheme() {
-      if (this.themeLoaded) return
+      if (this.themeLoaded && this.themeVersion === queryVersion('settings')) return
       this.themeError = ''
       try {
+        const version = queryVersion('settings')
         const saved = await settings.get()
+        if (version !== queryVersion('settings')) return
         if (saved.theme) { this.theme = saved.theme; this.applyTheme() }
         this.sourcePreferences = {
           price_source: saved.price_source || null,
           fundamental_source: saved.fundamental_source || null,
         }
-        this.marketProviderPreferences = {
-          ...DEFAULT_MARKET_PROVIDER_PREFERENCES,
-          ...Object.fromEntries(Object.keys(DEFAULT_MARKET_PROVIDER_PREFERENCES).map(key => [key, saved[key] ?? DEFAULT_MARKET_PROVIDER_PREFERENCES[key]])),
-        }
-        this.themeLoaded = true
+        this.themeLoaded = true; this.themeVersion = version
       } catch (err) { this.themeError = err.message }
     },
     async saveSourcePreferences(preferences) {
@@ -67,27 +64,21 @@ export const useSessionStore = defineStore('session', {
         price_source: saved.price_source || null,
         fundamental_source: saved.fundamental_source || null,
       }
+      this.themeVersion = queryVersion('settings')
       return this.sourcePreferences
-    },
-    async saveMarketProviderPreferences(preferences) {
-      const saved = await settings.setSourcePreferences(preferences)
-      this.marketProviderPreferences = {
-        ...DEFAULT_MARKET_PROVIDER_PREFERENCES,
-        ...Object.fromEntries(Object.keys(DEFAULT_MARKET_PROVIDER_PREFERENCES).map(key => [key, saved[key] ?? DEFAULT_MARKET_PROVIDER_PREFERENCES[key]])),
-      }
-      return this.marketProviderPreferences
     },
     async toggleTheme() {
       const next = this.theme === 'dark' ? 'light' : 'dark'
       this.themeBusy = true; this.themeError = ''
-      try { await settings.setTheme(next); this.theme = next; this.applyTheme() }
+      try { await settings.setTheme(next); this.theme = next; this.applyTheme(); this.themeVersion = queryVersion('settings') }
       catch (err) { this.themeError = err.message }
       finally { this.themeBusy = false }
     },
     clear() {
-      this.profile = null; this.checkedAt = 0; this.themeLoaded = false; this.themeError = ''
+      dismissNotification()
+      clearQueryCache()
+      this.profile = null; this.profileVersion = ''; this.themeVersion = ''; this.checkedAt = 0; this.themeLoaded = false; this.themeError = ''
       this.sourcePreferences = { price_source: null, fundamental_source: null }
-      this.marketProviderPreferences = { ...DEFAULT_MARKET_PROVIDER_PREFERENCES }
     },
   },
 })

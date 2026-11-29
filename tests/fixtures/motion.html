@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div>
+<script type="module">
+import { createApp, h, ref, nextTick } from 'vue'
+import '/src/assets/styles/style.css'
+import GlobalNotification from '/src/components/GlobalNotification.vue'
+import StockEodDetail from '/src/components/market/StockEodDetail.vue'
+import { notify } from '/src/shared/notifications.js'
+import { confirmAction } from '/src/shared/alert.js'
+createApp({setup(){
+  const detail=ref(false)
+  return ()=>h('main',{class:'app-content'},[
+    h('header',[h('h1','Motion fixture')]),h(GlobalNotification),
+    h('button',{id:'open-notice',onClick:()=>notify('success','Berhasil','Notifikasi dengan animasi')},'Notifikasi'),
+    h('button',{id:'open-detail',onClick:()=>{detail.value=true}},'Detail'),
+    h('button',{id:'open-confirm',onClick:()=>confirmAction('Konfirmasi','Contoh fixture','Lanjutkan')},'Konfirmasi'),
+    detail.value?h(StockEodDetail,{stock:{symbol:'TEST',market_date:'2026-11-29',close_price:'100',source_url:'https://www.idx.co.id/'},onClose:()=>{detail.value=false}}):null,
+  ])
+}}).mount('#app')
+await nextTick()
+window.fixtureReady=true
+</script></body></html>

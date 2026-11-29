@@ -1,19 +1,42 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
+import { X } from 'lucide-vue-next'
+import { showContentDialog, closeContentDialog } from '../../shared/alert'
 
 const props = defineProps({ stock: { type: Object, required: true } })
 const emit = defineEmits(['close'])
-const dialog = ref(null)
-const fields = computed(() => [
-  { label: 'Open', value: money(props.stock.open_price) },
+const content = ref(null)
+let active = true
+function dismiss() { closeContentDialog(content.value) }
+onMounted(async () => {
+  content.value = document.createElement('div')
+  await nextTick()
+  if (!active) return
+  showContentDialog(content.value, {
+    customClass: { popup: 'ns-alert-popup stock-detail-popup', htmlContainer: 'ns-alert-message stock-detail-content' },
+    didOpen: popup => popup.setAttribute('aria-labelledby', 'stock-detail-title'),
+    didDestroy: () => { if (active) emit('close') },
+  })
+})
+onDeactivated(() => { active = false; dismiss(); emit('close') })
+onBeforeUnmount(() => { active = false; dismiss() })
+const priceFields = computed(() => [
+  { label: 'Pembukaan', value: money(props.stock.open_price) },
   { label: 'Tertinggi', value: money(props.stock.high_price) },
   { label: 'Terendah', value: money(props.stock.low_price) },
-  { label: 'Penutupan', value: money(props.stock.close_price) },
-  { label: 'Selisih', value: money(props.stock.change_value), tone: Number(props.stock.change_value) > 0 ? 'up' : Number(props.stock.change_value) < 0 ? 'down' : '' },
-  { label: 'Volume', value: withUnit(props.stock.volume, 'saham') },
+])
+const tradingFields = computed(() => [
+  { label: 'Volume', value: volumeLots(props.stock.volume) },
   { label: 'Nilai transaksi', value: money(props.stock.transaction_value) },
   { label: 'Frekuensi', value: withUnit(props.stock.frequency, 'kali') },
 ])
+const changeTone = computed(() => props.stock.change_value == null || props.stock.change_value === '' ? '' : Number(props.stock.change_value) > 0 ? 'up' : Number(props.stock.change_value) < 0 ? 'down' : '')
+const changeLabel = computed(() => {
+  const value = props.stock.change_value
+  if (value == null || value === '' || !Number.isFinite(Number(value))) return 'Perubahan tidak tersedia'
+  const number = Number(value)
+  return `${number > 0 ? '+' : number < 0 ? '−' : ''}Rp ${format(Math.abs(number))}`
+})
 const sourceUrl = computed(() => {
   try {
     const url = new URL(props.stock.source_url)
@@ -27,36 +50,30 @@ function format(value) {
 }
 function money(value) { const formatted = format(value); return formatted === null ? '—' : `Rp ${formatted}` }
 function withUnit(value, unit) { const formatted = format(value); return formatted === null ? '—' : `${formatted} ${unit}` }
+function volumeLots(value) {
+  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—'
+  return withUnit(Number(value) / 100, 'lot')
+}
 function timestamp(value) {
   const date = value ? new Date(value) : null
   return date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(date) + ' WIB' : '—'
 }
-function dismiss() { dialog.value?.close() }
-function backdrop(event) { if (event.target === dialog.value) dismiss() }
-onMounted(() => dialog.value?.showModal())
 </script>
 
 <template>
-  <Teleport to="body">
-    <dialog ref="dialog" class="stock-detail" aria-labelledby="stock-detail-title" @close="emit('close')" @click="backdrop">
-      <header class="detail-header">
-        <div><p class="detail-eyebrow">BEI EOD · {{ stock.market_date }}</p><h2 id="stock-detail-title">{{ stock.symbol }}</h2></div>
-        <button type="button" class="detail-close" aria-label="Tutup detail saham" @click="dismiss">×</button>
+  <Teleport data-v-ui-5622a585 v-if="content" :to="content">
+    <section data-v-ui-5622a585 aria-labelledby="stock-detail-title">
+      <header data-v-ui-5622a585 class="detail-header flex items-start justify-between gap-[12px]">
+        <div data-v-ui-5622a585><p data-v-ui-5622a585 class="detail-eyebrow m-[0] text-(--muted) text-[.65rem] font-[700] tracking-[.06em]">RINGKASAN SAHAM · BEI EOD</p><h2 data-v-ui-5622a585 id="stock-detail-title">{{ stock.symbol }}</h2><p data-v-ui-5622a585 class="detail-date m-[0] text-(--muted) text-[.75rem]">Tanggal perdagangan: {{ stock.market_date || '—' }}</p></div>
+        <button data-v-ui-5622a585 type="button" class="detail-close grid [place-items:center] [flex:none] w-[34px] h-[34px] [border:1px_solid_var(--line)] rounded-[8px] bg-(--surface) text-(--ink) [text-decoration:none]" aria-label="Tutup detail saham" @click="dismiss"><X data-v-ui-5622a585 :size="18" aria-hidden="true" /></button>
       </header>
-      <p class="detail-caption">Ringkasan perdagangan harian yang tersimpan, bukan harga realtime.</p>
-      <dl class="detail-grid"><div v-for="field in fields" :key="field.label"><dt>{{ field.label }}</dt><dd :class="field.tone">{{ field.value }}</dd></div></dl>
-      <div class="detail-meta"><span>Diimpor: {{ timestamp(stock.fetched_at) }}</span><a v-if="sourceUrl" :href="sourceUrl" target="_blank" rel="noopener noreferrer">Sumber BEI ↗</a></div>
-    </dialog>
+      <section data-v-ui-5622a585 class="detail-overview" aria-label="Harga penutupan">
+        <div data-v-ui-5622a585><span data-v-ui-5622a585>Penutupan</span><strong data-v-ui-5622a585>{{ money(stock.close_price) }}</strong></div>
+        <div data-v-ui-5622a585 class="detail-change"><span data-v-ui-5622a585>Selisih</span><strong data-v-ui-5622a585 :class="changeTone">{{ changeLabel }}</strong></div>
+      </section>
+      <section data-v-ui-5622a585 class="detail-section mt-[16px]"><h3 data-v-ui-5622a585>Harga perdagangan</h3><dl data-v-ui-5622a585 class="detail-grid"><div data-v-ui-5622a585 v-for="field in priceFields" :key="field.label"><dt data-v-ui-5622a585>{{ field.label }}</dt><dd data-v-ui-5622a585>{{ field.value }}</dd></div></dl></section>
+      <section data-v-ui-5622a585 class="detail-section mt-[16px]"><h3 data-v-ui-5622a585>Aktivitas perdagangan</h3><dl data-v-ui-5622a585 class="detail-grid"><div data-v-ui-5622a585 v-for="field in tradingFields" :key="field.label"><dt data-v-ui-5622a585>{{ field.label }}</dt><dd data-v-ui-5622a585>{{ field.value }}</dd></div></dl></section>
+      <div data-v-ui-5622a585 class="detail-meta flex justify-between gap-[10px] flex-wrap mt-[16px] pt-[12px] [border-top:1px_solid_var(--line)] text-(--muted) text-[.7rem]"><span data-v-ui-5622a585>Diimpor: {{ timestamp(stock.fetched_at) }} · Data historis</span><a data-v-ui-5622a585 v-if="sourceUrl" :href="sourceUrl" target="_blank" rel="noopener noreferrer">Sumber BEI ↗</a></div>
+    </section>
   </Teleport>
 </template>
-
-<style scoped>
-.stock-detail{width:min(560px,calc(100% - 24px));max-height:min(85dvh,720px);overflow:auto;padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);box-shadow:0 18px 50px var(--overlay)}
-.stock-detail::backdrop{background:rgba(0,0,0,.48)}
-.detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.detail-header h2{margin:4px 0 0;font-size:1.35rem}.detail-eyebrow{margin:0;color:var(--muted);font-size:.72rem;font-weight:700}
-.detail-close{width:32px;height:32px;border:1px solid var(--line);border-radius:6px;color:var(--ink);font-size:1.25rem;text-decoration:none}
-.detail-caption{margin:10px 0 14px;color:var(--muted);font-size:.8rem;line-height:1.4}
-.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}.detail-grid div{min-width:0;padding:10px;border:1px solid var(--line);border-radius:6px}.detail-grid dt{color:var(--muted);font-size:.72rem}.detail-grid dd{margin:5px 0 0;font-size:.9rem;font-weight:700;overflow-wrap:anywhere}.detail-grid .up{color:var(--market-up)}.detail-grid .down{color:var(--market-down)}
-.detail-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:.72rem}.detail-meta a{color:var(--blue)}
-@media(max-width:400px){.stock-detail{padding:12px}.detail-grid div{padding:8px}}
-</style>

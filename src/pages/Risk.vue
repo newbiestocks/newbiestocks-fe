@@ -1,40 +1,76 @@
 <script setup>
-// Form menggunakan string untuk nilai finansial agar tidak berubah menjadi float.
-import { reactive, ref, watch } from 'vue'
-import { positionSize } from '../services/risk'
-const input = reactive({ equity: '', cash: '', entry: '', stop: '', risk_fraction: '0.01', max_allocation_fraction: '0.20', buy_fee_fraction: '0.0015', sell_fee_fraction: '0.0025', slippage_fraction: '0.001', lot_size: 100, max_liquid_shares: '' })
-const result = ref(null), error = ref(''), busy = ref(false)
-watch(input, () => { result.value = null }, { deep: true })  // Hapus hasil lama ketika parameter berubah.
+import GlobalNotification from '../components/GlobalNotification.vue'
+import { ref } from 'vue'
+const advancedOpen = ref(false)
+import { useRiskCalculator } from '../composables/useRiskCalculator.js'
+import { moneyLabel, moneyUnits } from '../shared/tradeAmounts.js'
+const { input, result, error, errors, busy, state, calculate, reset } = useRiskCalculator()
 const limits = { risk: 'Risiko', cash: 'Kas', allocation: 'Alokasi', liquidity: 'Likuiditas' }
-async function calculate() {
-  busy.value = true; error.value = ''; result.value = null
-  try { result.value = await positionSize({ ...input, lot_size: Number(input.lot_size), max_liquid_shares: Number(input.max_liquid_shares) }) }
-  catch (err) { error.value = err.message } finally { busy.value = false }
-}
+const groups = [
+  { title: 'Modal dan harga', note: 'Nominal dalam rupiah. Gunakan titik atau koma untuk desimal, tanpa pemisah ribuan.', fields: [
+    { key: 'equity', label: 'Total nilai portofolio (Rp)', placeholder: 'Contoh: 10000000', hint: 'Total saldo tunai dan nilai saham yang kamu miliki.' },
+    { key: 'cash', label: 'Saldo yang bisa dipakai (Rp)', placeholder: 'Contoh: 5000000', hint: 'Dana tunai yang tersedia untuk posisi ini; boleh nol.' },
+    { key: 'entry', label: 'Rencana harga beli (Rp/saham)', placeholder: 'Contoh: 1000' },
+    { key: 'stop', label: 'Harga batas rugi (Rp/saham)', placeholder: 'Contoh: 950', hint: 'Harga rencana keluar saat rugi; harus di bawah harga beli dan tidak menjamin harga eksekusi.' },
+  ] },
+  { title: 'Batas posisi', note: 'Isi batas rugi dan modal per saham dalam persen. Contoh: 1 berarti 1%.', fields: [
+    { key: 'risk_percent', label: 'Batas rugi dari total portofolio (%)', percent: true, hint: 'Persentase total nilai portofolio sebagai perkiraan batas rugi transaksi ini.' },
+    { key: 'allocation_percent', label: 'Maksimal modal untuk saham ini (%)', percent: true, hint: 'Persentase total nilai portofolio yang boleh dipakai untuk membeli saham ini.' },
+    { key: 'max_liquid_shares', label: 'Batas jumlah saham yang bisa dibeli', integer: true, placeholder: 'Contoh: 10000', hint: 'Batas saham yang Anda masukkan manual, bukan volume pasar otomatis.' },
+  ] },
+  { title: 'Pengaturan lanjutan', advanced: true, note: 'Nilai awal hanya contoh yang dapat diubah sesuai asumsi simulasi.', fields: [
+    { key: 'lot_size', label: 'Saham per lot', integer: true, hint: 'Nilai awal 100 saham per lot; dapat disesuaikan untuk simulasi.' },
+    { key: 'buy_fee_percent', label: 'Biaya beli (%)', percent: true },
+    { key: 'sell_fee_percent', label: 'Biaya jual (%)', percent: true },
+    { key: 'slippage_percent', label: 'Perkiraan selisih harga (%)', percent: true, hint: 'Asumsi selisih harga pada pembelian dan penjualan.' },
+  ] },
+]
+const currency = value => moneyLabel(moneyUnits(value))
+const number = value => new Intl.NumberFormat('id-ID').format(value)
 </script>
 <template>
-  <section>
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">SIMULASI</p>
-        <h1>Kalkulator risiko</h1>
-        <p class="intro">Perkiraan ukuran posisi long berdasarkan parameter yang Anda masukkan. Tidak membuat order.</p>
-      </div>
-    </header>
-    <section class="panel"><h2>Parameter posisi</h2><p>Fraksi 0,01 berarti 1%. Batas alokasi dihitung dari total ekuitas dan belum memperhitungkan posisi atau paparan yang sudah ada. Likuiditas adalah batas jumlah saham yang Anda tentukan sendiri.</p>
-      <form @submit.prevent="calculate"><fieldset class="form-grid risk-form" :disabled="busy">
-        <label>Ekuitas (Rp)<input v-model="input.equity" type="text" inputmode="decimal" required></label>
-        <label>Kas tersedia (Rp)<input v-model="input.cash" type="text" inputmode="decimal" required></label>
-        <label>Harga masuk (Rp)<input v-model="input.entry" type="text" inputmode="decimal" required></label>
-        <label>Stop loss (Rp)<input v-model="input.stop" type="text" inputmode="decimal" required></label>
-        <label>Fraksi risiko<input v-model="input.risk_fraction" type="text" inputmode="decimal" required></label>
-        <label>Fraksi batas alokasi<input v-model="input.max_allocation_fraction" type="text" inputmode="decimal" required></label>
-        <label>Fraksi fee beli<input v-model="input.buy_fee_fraction" type="text" inputmode="decimal" required></label>
-        <label>Fraksi fee jual<input v-model="input.sell_fee_fraction" type="text" inputmode="decimal" required></label>
-        <label>Fraksi slippage<input v-model="input.slippage_fraction" type="text" inputmode="decimal" required></label>
-        <label>Saham per lot<input v-model.number="input.lot_size" type="number" min="1" max="1000000" step="1" required></label>
-        <label>Batas likuiditas (saham)<input v-model.number="input.max_liquid_shares" type="number" min="0" max="1000000000000" step="1" required></label>
-        <button class="action" :disabled="busy">{{ busy ? 'Menghitung...' : 'Hitung estimasi' }}</button>
-      </fieldset></form><p v-if="error" role="alert" class="auth-error">{{ error }}</p></section>
-    <section v-if="result" class="panel" aria-live="polite"><h2>Hasil estimasi</h2><p><strong>{{ result.lots }} lot ? {{ result.shares }} saham</strong></p><p>Perkiraan biaya masuk: Rp {{ result.estimated_entry_cost }}<br>Perkiraan kerugian pada stop: Rp {{ result.estimated_loss_at_stop }}<br>Anggaran risiko: Rp {{ result.risk_budget }}</p><p>Batas yang menentukan: {{ result.limiting_factors.map(item => limits[item]).join(', ') }}</p><p>{{ result.assumptions }} Perhitungan ini belum memasukkan paparan, konsentrasi sektor, gap harga, atau kondisi pasar aktual.</p></section>
-  </section></template>
+  <section class="market-data-page min-w-0">
+    <header class="page-heading"><div><p class="eyebrow">SIMULASI</p><h1>Kalkulator Risiko</h1><p class="intro">Perkirakan jumlah lot sesuai modal dan batas kerugian yang kamu tentukan.</p></div></header>
+    <GlobalNotification />
+    <section class="panel min-w-0 rounded-[14px] border border-(--line) bg-(--surface) p-[22px] my-5 max-w-[960px]" aria-labelledby="risk-parameters">
+      <h2 id="risk-parameters">Rencana pembelian</h2>
+      <form @submit.prevent="calculate" @invalid.capture="advancedOpen = true">
+        <component :is="group.advanced ? 'details' : 'div'" v-for="group in groups" :key="group.title" :open="group.advanced && (advancedOpen || group.fields.some(field => errors[field.key]))">
+          <summary v-if="group.advanced" class="mb-3 cursor-pointer text-sm font-semibold">{{ group.title }}</summary>
+        <fieldset :disabled="busy" class="m-0 mb-5 min-w-0 w-full border-0 border-b border-solid border-(--line) p-0 pb-5">
+          <legend v-if="!group.advanced" class="m-0 mb-2 w-full p-0 text-left text-sm font-semibold text-(--ink)">{{ group.title }}</legend>
+          <p class="mt-0 mb-3 text-xs! text-(--muted)">{{ group.note }}</p>
+          <div class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <label v-for="field in group.fields" :key="field.key" :for="`risk-${field.key}`" class="flex min-w-0 flex-col gap-1.5 text-xs font-semibold">
+              {{ field.label }}
+              <BaseInput :id="`risk-${field.key}`" v-model="input[field.key]" type="text" :inputmode="field.integer ? 'numeric' : 'decimal'" :pattern="field.integer ? '[0-9]+' : field.percent ? '[0-9]+([.,][0-9]{1,4})?' : '[0-9]+([.,][0-9]{1,2})?'" :placeholder="field.placeholder" required :aria-invalid="errors[field.key] ? 'true' : undefined" :aria-describedby="[field.hint ? `risk-${field.key}-hint` : '', errors[field.key] ? `risk-${field.key}-error` : ''].filter(Boolean).join(' ') || undefined" class="w-full" />
+              <span v-if="field.hint" :id="`risk-${field.key}-hint`" class="font-normal leading-relaxed text-(--muted)">{{ field.hint }}</span>
+              <span v-if="errors[field.key]" :id="`risk-${field.key}-error`" role="alert" class="font-normal text-(--error)">{{ errors[field.key] }}</span>
+            </label>
+          </div>
+        </fieldset>
+        </component>
+        <div class="flex flex-wrap items-center gap-3">
+          <BaseButton variant="primary" type="submit" :disabled="busy">{{ busy ? 'Menghitung...' : 'Hitung jumlah lot' }}</BaseButton>
+          <BaseButton type="button" :disabled="busy" @click="reset">Reset</BaseButton>
+          <span v-if="busy" role="status" class="text-xs text-(--muted)">Menghitung ukuran posisi...</span>
+        </div>
+        <p v-if="state === 'denied'" role="alert" class="text-sm text-(--error)">Anda tidak memiliki izin kalkulator risiko.</p>
+        <p v-else-if="error" role="alert" class="text-sm text-(--error)">{{ error }}</p>
+      </form>
+    </section>
+    <section v-if="result" class="panel min-w-0 rounded-[14px] border border-(--line) bg-(--surface) p-[22px] my-5 max-w-[960px]" aria-live="polite" aria-labelledby="risk-result">
+      <h2 id="risk-result">Hasil estimasi</h2>
+      <p class="text-lg font-semibold">{{ number(result.lots) }} lot / {{ number(result.shares) }} saham</p>
+      <p v-if="result.lots === 0" role="status" class="text-sm text-(--muted)">Parameter saat ini belum mencukupi untuk satu lot. Tinjau batas yang menentukan di bawah.</p>
+      <dl class="m-0 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+        <div v-for="[label, value] in [['Perkiraan biaya masuk', result.estimated_entry_cost], ['Perkiraan kerugian pada stop', result.estimated_loss_at_stop], ['Anggaran risiko', result.risk_budget], ['Anggaran alokasi', result.allocation_budget]]" :key="label" class="min-w-0 rounded-lg border border-(--line) bg-(--app-bg) p-3">
+          <dt class="text-xs text-(--muted)">{{ label }}</dt><dd class="m-0 mt-1 font-semibold tabular-nums [overflow-wrap:anywhere]">{{ currency(value) }}</dd>
+        </div>
+      </dl>
+      <p class="text-sm">Batas yang menentukan: {{ result.limiting_factors.map(item => limits[item] || item).join(', ') }}.</p>
+      <p class="text-xs! text-(--muted)">Estimasi memakai biaya dan selisih harga tetap, belum memperhitungkan portofolio serta kondisi pasar. Kerugian aktual bisa lebih besar.</p>
+    </section>
+    <p v-else-if="state === 'idle'" class="text-sm text-(--muted)">Lengkapi parameter lalu hitung untuk melihat estimasi.</p>
+  </section>
+</template>

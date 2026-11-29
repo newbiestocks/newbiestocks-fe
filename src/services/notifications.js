@@ -10,7 +10,7 @@ async function request(path = '', options = {}) {
   return response.json()
 }
 export const notifications = {
-  list: (offset = 0) => request(`?limit=10&offset=${offset}`),
+  list: (offset = 0, fresh = false) => request(`?limit=10&offset=${offset}`, { apiCache: !fresh }),
   markRead: id => request(`/${id}/read`, { method: 'PATCH' }),
   markAllRead: () => request('/read-all', { method: 'POST' }),
 }

@@ -1,4 +1,46 @@
+import { fundamentalAsOf } from '../shared/fundamental.js'
+import { cachedQuery, peekQuery, invalidateQueries } from '../shared/queryCache.js'
 // Ambil observasi yang tersimpan, tanpa menghubungi provider dari browser.
+export async function importBeiEod(file, date, preview = true) {
+  const extension = file.name.split('.').pop().toLowerCase()
+  const params = new URLSearchParams({ extension, preview: String(preview) })
+  if (date) params.set('market_date', date)
+  const response = await fetch(`/api/v1/market/bei-eod/import?${params}`, {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const detail = typeof body.detail === 'string' ? body.detail
+      : Array.isArray(body.detail) ? body.detail.map(item => `${(item.loc || []).slice(1).join('.') || 'file'}: ${item.msg || 'tidak valid'}`).join('; ')
+        : `Server tidak dapat memproses file (HTTP ${response.status}).`
+    const error = new Error(detail)
+    error.status = response.status
+    throw error
+  }
+  if (!preview) { invalidateQueries('market'); invalidateQueries('portfolio') }
+  return body.data
+}
+
+async function fetchBeiEodDates() {
+  const dates = []
+  const limit = 500
+  while (true) {
+    const response = await fetch(`/api/v1/market/bei-eod/dates?limit=${limit}&offset=${dates.length}`, { credentials: 'same-origin' })
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}))
+      const error = new Error(typeof body.detail === 'string' ? body.detail : 'Tanggal BEI EOD tidak dapat dimuat')
+      error.status = response.status
+      throw error
+    }
+    const page = (await response.json()).data
+    dates.push(...page)
+    if (page.length < limit) return dates
+  }
+}
+
+export const peekBeiEodDates = () => peekQuery('market', 'dates')
+export const getBeiEodDates = () => cachedQuery('market', 'dates', fetchBeiEodDates, { ttl: Infinity })
+
 export function eodComparison(row) {
   if (row.close_price == null || row.change_value == null || row.close_price === '' || row.change_value === '') return []
   const close = Number(row.close_price)
@@ -8,7 +50,7 @@ export function eodComparison(row) {
   return [{ date: 'Sebelumnya', close_price: previous }, { date: row.market_date, close_price: close }]
 }
 
-export async function getBeiEodPage({ symbol, start, end, limit = 500, offset = 0 } = {}) {
+async function fetchBeiEodPage({ symbol, start, end, limit = 500, offset = 0 } = {}) {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
   if (symbol) params.set('symbol', symbol)
   if (start) params.set('start', start)
@@ -21,6 +63,31 @@ export async function getBeiEodPage({ symbol, start, end, limit = 500, offset = 
     throw error
   }
   return (await response.json()).data
+}
+
+export function getBeiEodPage(params = {}) {
+  const key = JSON.stringify([params.symbol || '', params.start || '', params.end || '', params.limit ?? 500, params.offset ?? 0])
+  return cachedQuery('market', key, () => fetchBeiEodPage(params), { ttl: Infinity })
+}
+export const peekTradeDay = date => peekQuery('market', `trade-day:${date}`)
+export function getTradeDay(date) {
+  return cachedQuery('market', `trade-day:${date}`, async () => {
+    const rows = []
+    while (true) {
+      const page = await getBeiEodPage({ start: date, end: date, limit: 500, offset: rows.length })
+      rows.push(...page)
+      if (page.length < 500) return rows
+    }
+  }, { ttl: Infinity })
+}
+
+export async function getFavoriteBeiEodRows(codes, date) {
+  const missing = symbol => ({ symbol, source: 'bei.public.eod', market_date: date || null, missing: true })
+  if (!date) return codes.map(missing)
+  return Promise.all(codes.map(async symbol => {
+    const rows = await getBeiEodPage({ symbol, start: date, end: date, limit: 1 })
+    return rows[0] || missing(symbol)
+  }))
 }
 
 export async function getLatestBeiEod(limit = 50) {
@@ -88,9 +155,9 @@ async function fetchStock(path) {
   }
   return (await response.json()).data
 }
-export function getStockSymbols(offset = 0) { return fetchStock(`?limit=20&offset=${offset}`) }
+export function getStockSymbols(offset = 0) { return fetchStock(`?limit=21&offset=${offset}`) }
 export function getStockHistory(symbol, filters = {}, offset = 0) {
-  const params = new URLSearchParams({ limit: String(filters.limit || 20), offset: String(offset) })
+  const params = new URLSearchParams({ limit: String(filters.limit || 21), offset: String(offset) })
   for (const key of ['start', 'end', 'source']) if (filters[key]) params.set(key, filters[key])
   return fetchStock(`/${encodeURIComponent(symbol)}/prices?${params}`)
 }
@@ -103,14 +170,14 @@ export function getStockIndicators(symbol, source) {
 export function getFundamentals(symbol, filters, offset = 0) {
   const params = new URLSearchParams({limit:'20', offset:String(offset)})
   if (filters.source) params.set('source', filters.source)
-  if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
+  if (filters.as_of) params.set('as_of', fundamentalAsOf(filters.as_of))
   return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals?${params}`)
 }
 
 export function getFundamentalSummary(symbol, filters = {}) {
   const params = new URLSearchParams()
   if (filters.source) params.set('source', filters.source)
-  if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
+  if (filters.as_of) params.set('as_of', fundamentalAsOf(filters.as_of))
   const query = params.toString()
   return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals/summary${query ? `?${query}` : ''}`)
 }
@@ -118,7 +185,7 @@ export function getFundamentalSummary(symbol, filters = {}) {
 export function getFundamentalScore(symbol, filters = {}) {
   const params = new URLSearchParams()
   if (filters.source) params.set('source', filters.source)
-  if (filters.as_of) params.set('as_of', new Date(`${filters.as_of}:00+07:00`).toISOString())
+  if (filters.as_of) params.set('as_of', fundamentalAsOf(filters.as_of))
   const query = params.toString()
   return fetchStock(`/${encodeURIComponent(symbol)}/fundamentals/score${query ? `?${query}` : ''}`)
 }

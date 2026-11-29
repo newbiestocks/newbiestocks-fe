@@ -1,10 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, useId, watch } from 'vue'
 
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
   options: { type: Array, default: () => [] },
   placeholder: { type: String, default: 'Pilih opsi' },
+  searchable: { type: Boolean, default: true },
+  showCheck: { type: Boolean, default: true },
   disabled: { type: Boolean, default: false },
   required: { type: Boolean, default: false },
   ariaLabel: { type: String, default: '' },
@@ -14,30 +16,83 @@ const emit = defineEmits(['update:modelValue', 'change'])
 const uid = useId()
 const root = ref(null)
 const trigger = ref(null)
+const menuElement = ref(null)
+const menuPosition = ref({})
 const formElement = ref(null)
 const invalid = ref(false)
 const open = ref(false)
+const search = ref('')
+const searchInput = ref(null)
 const activeIndex = ref(-1)
 const listboxId = `base-select-listbox-${uid}`
 
 const selectedOption = computed(() => props.options.find(option => String(option.value) === String(props.modelValue)))
-const enabledOptions = computed(() => props.options.filter(option => !option.disabled))
-const activeOption = computed(() => props.options[activeIndex.value])
+const filteredOptions = computed(() => {
+  const query = props.searchable ? search.value.trim().toLocaleLowerCase('id-ID') : ''
+  return props.options.filter(option => !query || `${option.label} ${option.value}`.toLocaleLowerCase('id-ID').includes(query))
+})
+const enabledOptions = computed(() => filteredOptions.value.filter(option => !option.disabled))
+const activeOption = computed(() => filteredOptions.value[activeIndex.value])
 const activeOptionId = computed(() => open.value && activeOption.value ? `${listboxId}-option-${activeIndex.value}` : undefined)
 
 function firstEnabledIndex(fromEnd = false) {
   if (fromEnd) {
-    for (let index = props.options.length - 1; index >= 0; index--) if (!props.options[index].disabled) return index
+    for (let index = filteredOptions.value.length - 1; index >= 0; index--) if (!filteredOptions.value[index].disabled) return index
   } else {
-    for (let index = 0; index < props.options.length; index++) if (!props.options[index].disabled) return index
+    for (let index = 0; index < filteredOptions.value.length; index++) if (!filteredOptions.value[index].disabled) return index
   }
   return -1
 }
+function positionMenu() {
+  const field = trigger.value?.getBoundingClientRect()
+  if (!field) return
+  const gap = 6
+  const viewport = window.visualViewport
+  const viewportTop = viewport?.offsetTop || 0
+  const viewportLeft = viewport?.offsetLeft || 0
+  const viewportBottom = viewportTop + (viewport?.height || window.innerHeight)
+  const viewportRight = viewportLeft + (viewport?.width || window.innerWidth)
+  const below = Math.max(0, viewportBottom - field.bottom - gap - 8)
+  const above = Math.max(0, field.top - viewportTop - gap - 8)
+  const maxWidth = Math.max(0, viewportRight - viewportLeft - 16)
+  const menu = menuElement.value
+  let contentWidth = 0
+  if (menu) {
+    // Measure actual option text, padding and check mark using the rendered font.
+    menu.style.width = 'max-content'
+    menu.style.maxWidth = `${maxWidth}px`
+    contentWidth = menu.getBoundingClientRect().width
+  }
+  const width = Math.min(Math.max(field.width, contentWidth), maxWidth)
+  if (menu) menu.style.width = `${width}px`
+  // Recompute height after sizing: long labels wrap only at the viewport limit.
+  const desired = Math.min(280, menu?.scrollHeight || 280)
+  const upward = below < desired && above > below
+  const available = upward ? above : below
+  menuPosition.value = {
+    left: `${Math.max(viewportLeft + 8, Math.min(field.left, viewportRight - width - 8))}px`,
+    top: `${upward ? field.top - gap - Math.min(desired, available) : field.bottom + gap}px`,
+    width: `${width}px`,
+    maxWidth: `${maxWidth}px`,
+    maxHeight: `${Math.min(280, available)}px`,
+  }
+}
+function onViewportChange(event) {
+  const insideMenu = event?.target instanceof Node && menuElement.value?.contains(event.target)
+  if (open.value && !insideMenu) positionMenu()
+}
 function openList() {
   if (props.disabled) return
-  const selectedIndex = props.options.findIndex(option => String(option.value) === String(props.modelValue) && !option.disabled)
+  search.value = ''
+  const selectedIndex = filteredOptions.value.findIndex(option => String(option.value) === String(props.modelValue) && !option.disabled)
   activeIndex.value = selectedIndex >= 0 ? selectedIndex : firstEnabledIndex()
+  positionMenu()
   open.value = true
+  nextTick(() => {
+    if (!open.value) return
+    positionMenu()
+    if (props.searchable) searchInput.value?.focus({ preventScroll: true })
+  })
 }
 function closeList() {
   open.value = false
@@ -53,7 +108,7 @@ function choose(option) {
   emit('update:modelValue', option.value)
   emit('change', option.value)
   closeList()
-  trigger.value?.focus()
+  trigger.value?.focus({ preventScroll: true })
 }
 function moveActive(direction) {
   if (!open.value) {
@@ -62,39 +117,42 @@ function moveActive(direction) {
   }
   if (!enabledOptions.value.length) return
   let index = activeIndex.value
-  for (let count = 0; count < props.options.length; count++) {
-    index = (index + direction + props.options.length) % props.options.length
-    if (!props.options[index].disabled) {
+  for (let count = 0; count < filteredOptions.value.length; count++) {
+    index = (index + direction + filteredOptions.value.length) % filteredOptions.value.length
+    if (!filteredOptions.value[index].disabled) {
       activeIndex.value = index
       return
     }
   }
 }
 function handleKeydown(event) {
+  if (event.isComposing) return
+  const editing = event.target === searchInput.value?.element
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     moveActive(1)
   } else if (event.key === 'ArrowUp') {
     event.preventDefault()
     moveActive(-1)
-  } else if (event.key === 'Home' && open.value) {
+  } else if (event.key === 'Home' && open.value && !editing) {
     event.preventDefault()
     activeIndex.value = firstEnabledIndex()
-  } else if (event.key === 'End' && open.value) {
+  } else if (event.key === 'End' && open.value && !editing) {
     event.preventDefault()
     activeIndex.value = firstEnabledIndex(true)
-  } else if ((event.key === 'Enter' || event.key === ' ') && open.value) {
+  } else if ((event.key === 'Enter' || (event.key === ' ' && !editing)) && open.value) {
     event.preventDefault()
     choose(activeOption.value)
   } else if (event.key === 'Escape' && open.value) {
     event.preventDefault()
     closeList()
+    trigger.value?.focus({ preventScroll: true })
   } else if (event.key === 'Tab' && open.value) {
     closeList()
   }
 }
 function onDocumentPointer(event) {
-  if (root.value && !root.value.contains(event.target)) closeList()
+  if (root.value && !root.value.contains(event.target) && !menuElement.value?.contains(event.target)) closeList()
 }
 function onFormSubmit(event) {
   if (props.required && (props.modelValue === '' || props.modelValue === null || props.modelValue === undefined)) {
@@ -102,32 +160,61 @@ function onFormSubmit(event) {
     event.stopImmediatePropagation()
     invalid.value = true
     openList()
-    trigger.value?.focus()
   }
 }
+onDeactivated(closeList)
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointer)
+  document.addEventListener('scroll', onViewportChange, true)
+  window.addEventListener('resize', onViewportChange)
+  window.visualViewport?.addEventListener('resize', onViewportChange)
+  window.visualViewport?.addEventListener('scroll', onViewportChange)
   formElement.value = root.value?.closest('form') || null
   formElement.value?.addEventListener('submit', onFormSubmit, true)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointer)
+  document.removeEventListener('scroll', onViewportChange, true)
+  window.removeEventListener('resize', onViewportChange)
+  window.visualViewport?.removeEventListener('resize', onViewportChange)
+  window.visualViewport?.removeEventListener('scroll', onViewportChange)
   formElement.value?.removeEventListener('submit', onFormSubmit, true)
 })
 watch(() => props.modelValue, () => {
   if (open.value) {
-    const index = props.options.findIndex(option => String(option.value) === String(props.modelValue) && !option.disabled)
+    const index = filteredOptions.value.findIndex(option => String(option.value) === String(props.modelValue) && !option.disabled)
     if (index >= 0) activeIndex.value = index
   }
   if (props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined) invalid.value = false
 })
+watch(filteredOptions, () => {
+  if (!open.value) return
+  activeIndex.value = firstEnabledIndex()
+  nextTick(positionMenu)
+})
+watch(() => props.disabled, value => { if (value) closeList() })
+watch(activeIndex, () => {
+  nextTick(() => {
+    if (!open.value || !activeOptionId.value) return
+    const menu = menuElement.value
+    const option = document.getElementById(activeOptionId.value)
+    if (!menu || !option) return
+    const bounds = menu.getBoundingClientRect()
+    const item = option.getBoundingClientRect()
+    const searchHeight = menu.querySelector('.base-select__search-wrap')?.getBoundingClientRect().height || 0
+    const top = bounds.top + menu.clientTop + searchHeight
+    const bottom = bounds.top + menu.clientTop + menu.clientHeight
+    if (item.top < top) menu.scrollTop -= top - item.top
+    else if (item.bottom > bottom) menu.scrollTop += item.bottom - bottom
+  })
+})
 </script>
 
 <template>
-  <div ref="root" class="base-select" :class="{ 'is-open': open, 'is-disabled': disabled }" @keydown="handleKeydown">
-    <button
+  <div data-v-ui-719f4a07 ref="root" class="base-select" :class="{ 'is-open': open, 'is-disabled': disabled }" @keydown="handleKeydown">
+    <button data-v-ui-719f4a07
       ref="trigger"
-      class="base-select__trigger"
+      class="ui-control ui-control--select base-select__trigger grid grid-cols-[minmax(0,1fr)_6px] items-center gap-2 w-full text-left cursor-pointer"
       type="button"
       role="combobox"
       :aria-label="ariaLabel || undefined"
@@ -137,54 +224,40 @@ watch(() => props.modelValue, () => {
       :aria-disabled="disabled"
       :aria-required="required"
       :aria-invalid="invalid"
+      :aria-describedby="invalid ? `${listboxId}-error` : undefined"
       :disabled="disabled"
       @click="toggleList"
     >
-      <span class="base-select__value" :class="{ 'is-placeholder': !selectedOption || selectedOption.disabled }">{{ selectedOption?.label ?? placeholder }}</span>
-      <span class="base-select__chevron" aria-hidden="true"></span>
+      <span data-v-ui-719f4a07 class="base-select__value min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap" :class="{ 'is-placeholder': !selectedOption || selectedOption.disabled }">{{ selectedOption?.label ?? placeholder }}</span>
+      <span data-v-ui-719f4a07 class="base-select__chevron w-[6px] h-[6px] [flex:none] [border-right:1.5px_solid_currentColor] [border-bottom:1.5px_solid_currentColor] [transform:rotate(45deg)_translateY(-2px)] [transition:transform_.16s_ease]" aria-hidden="true"></span>
     </button>
-    <Transition name="base-select-pop">
-      <div v-if="open" :id="listboxId" class="base-select__menu" role="listbox">
-        <div v-if="!options.length" class="base-select__empty">{{ emptyLabel }}</div>
-        <div
-          v-for="(option, index) in options"
+    <span data-v-ui-719f4a07 v-if="invalid" :id="`${listboxId}-error`" class="base-select__error block mt-[4px] text-(--error) text-[.75rem]" role="alert">Pilihan ini wajib diisi.</span>
+    <Teleport to="body">
+    <Transition data-v-ui-719f4a07 name="base-select-pop">
+      <div data-v-ui-719f4a07 v-if="open" ref="menuElement" :style="menuPosition" @keydown="handleKeydown" class="base-select__menu fixed z-[100] max-h-[min(280px,45vh)] overflow-auto p-[5px] [border:1px_solid_var(--line)] rounded-[10px] bg-(--surface) shadow-[0_14px_34px_rgba(15,23,42,.18)] [overscroll-behavior:contain]">
+        <div data-v-ui-719f4a07 v-if="searchable" class="base-select__search-wrap sticky top-0 z-10 bg-(--surface) pb-1.5">
+          <BaseInput data-v-ui-719f4a07 ref="searchInput" v-model="search" type="search" class="base-select__search box-border w-full min-w-0 [border:1px_solid_var(--line)] bg-(--surface) text-(--ink)" placeholder="Cari pilihan..." :aria-label="ariaLabel ? `Cari ${ariaLabel}` : 'Cari pilihan'" role="combobox" aria-autocomplete="list" :aria-expanded="open" :aria-controls="listboxId" :aria-activedescendant="activeOptionId" autocomplete="off" @click.stop />
+        </div>
+        <div data-v-ui-719f4a07 :id="listboxId" role="listbox">
+        <div data-v-ui-719f4a07 v-if="!filteredOptions.length" class="base-select__empty p-[12px] text-(--muted) text-[.78rem] text-center" role="status">{{ options.length ? 'Tidak ada pilihan yang cocok.' : emptyLabel }}</div>
+        <div data-v-ui-719f4a07
+          v-for="(option, index) in filteredOptions"
           :id="`${listboxId}-option-${index}`"
           :key="`${String(option.value)}-${index}`"
-          class="base-select__option"
+          class="base-select__option flex items-center justify-between gap-[10px] min-h-[35px] p-[8px_10px] rounded-[7px] text-(--ink) text-[.8rem] leading-[1.35] [overflow-wrap:anywhere] cursor-pointer"
           :class="{ 'is-selected': String(option.value) === String(modelValue), 'is-active': index === activeIndex, 'is-disabled': option.disabled }"
           role="option"
           :aria-selected="String(option.value) === String(modelValue)"
           :aria-disabled="Boolean(option.disabled)"
           @mouseenter="!option.disabled && (activeIndex = index)"
-          @click="choose(option)"
+          @click.stop.prevent="choose(option)"
         >
-          <span>{{ option.label }}</span>
-          <span v-if="String(option.value) === String(modelValue)" class="base-select__check" aria-hidden="true">✓</span>
+          <span data-v-ui-719f4a07>{{ option.label }}</span>
+          <span data-v-ui-719f4a07 v-if="showCheck && String(option.value) === String(modelValue)" class="base-select__check [flex:none] text-[.78rem]" aria-hidden="true">✓</span>
+        </div>
         </div>
       </div>
     </Transition>
+    </Teleport>
   </div>
 </template>
-
-<style scoped>
-.base-select{position:relative;display:block;width:100%;min-width:0;color:var(--ink);font:inherit}
-.base-select__trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:38px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;line-height:1.35;text-align:left;text-decoration:none;cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
-.base-select__trigger:hover{border-color:var(--blue)}
-.base-select__trigger:focus-visible{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
-.base-select__trigger[aria-invalid="true"]{border-color:var(--error);box-shadow:0 0 0 2px color-mix(in srgb,var(--error) 14%,transparent)}
-.base-select__value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.base-select__value.is-placeholder{color:var(--muted)}
-.base-select__chevron{width:8px;height:8px;flex:none;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .16s ease}
-.base-select.is-open .base-select__chevron{transform:rotate(225deg) translate(-1px,-1px)}
-.base-select__trigger:disabled{opacity:.55;cursor:not-allowed}
-.base-select__menu{position:absolute;z-index:60;top:calc(100% + 6px);left:0;right:0;max-height:min(280px,45vh);overflow:auto;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 14px 34px rgba(15,23,42,.18);overscroll-behavior:contain}
-.base-select__option{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:35px;padding:8px 10px;border-radius:7px;color:var(--ink);font-size:.8rem;line-height:1.35;overflow-wrap:anywhere;cursor:pointer}
-.base-select__option:hover,.base-select__option.is-active{background:var(--accent-soft)}
-.base-select__option.is-selected{color:var(--blue);font-weight:700}
-.base-select__option.is-disabled{opacity:.42;cursor:not-allowed}
-.base-select__check{flex:none;font-size:.78rem}
-.base-select__empty{padding:12px;color:var(--muted);font-size:.78rem;text-align:center}
-.base-select-pop-enter-active,.base-select-pop-leave-active{transition:opacity .12s ease,transform .12s ease}
-.base-select-pop-enter-from,.base-select-pop-leave-to{opacity:0;transform:translateY(-4px)}
-@media(prefers-reduced-motion:reduce){.base-select__trigger,.base-select__chevron,.base-select-pop-enter-active,.base-select-pop-leave-active{transition:none}}
-</style>

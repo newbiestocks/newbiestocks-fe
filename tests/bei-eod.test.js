@@ -1,8 +1,43 @@
 import test from 'node:test'
+import { clearQueryCache } from '../src/shared/queryCache.js'
+
+test.beforeEach(() => clearQueryCache())
 import assert from 'node:assert/strict'
-import { eodComparison, getBeiEodChunk, getBeiEodPage, getLatestBeiEod, getStockIssuers, searchBeiEod } from '../src/services/market.js'
+import { eodComparison, getBeiEodChunk, getBeiEodDates, getBeiEodPage, getFavoriteBeiEodRows, getLatestBeiEod, getStockIssuers, searchBeiEod } from '../src/services/market.js'
 import { hasReachedEnd } from '../src/components/market/scroll.js'
 import { chunkPage, chunkPageNumbers } from '../src/shared/pagination.js'
+
+test('favorite rows use only requested codes and keep missing data explicit', async (t) => {
+  const original = globalThis.fetch
+  t.after(() => { globalThis.fetch = original })
+  const requested = []
+  globalThis.fetch = async url => {
+    const parsed = new URL(url, 'http://localhost')
+    const symbol = parsed.searchParams.get('symbol')
+    requested.push(symbol)
+    assert.equal(parsed.searchParams.get('start'), '2026-11-26')
+    return { ok: true, json: async () => ({ data: symbol === 'BBCA' ? [{ symbol, close_price: '100' }] : [] }) }
+  }
+  const rows = await getFavoriteBeiEodRows(['BBCA', 'TLKM'], '2026-11-26')
+  assert.deepEqual(requested, ['BBCA', 'TLKM'])
+  assert.equal(rows[0].close_price, '100')
+  assert.equal(rows[1].symbol, 'TLKM')
+  assert.equal(rows[1].missing, true)
+})
+
+test('available EOD dates load all pages', async (t) => {
+  const original = globalThis.fetch
+  t.after(() => { globalThis.fetch = original })
+  const offsets = []
+  globalThis.fetch = async url => {
+    const offset = Number(new URL(url, 'http://localhost').searchParams.get('offset'))
+    offsets.push(offset)
+    return { ok: true, json: async () => ({ data: offset === 0 ? Array.from({ length: 500 }, (_, i) => `date-${i}`) : ['last'] }) }
+  }
+  const dates = await getBeiEodDates()
+  assert.equal(dates.length, 501)
+  assert.deepEqual(offsets, [0, 500])
+})
 
 test('dashboard fetches only first page of the latest EOD date', async (t) => {
   const original = globalThis.fetch
@@ -32,6 +67,7 @@ test('empty EOD does not fetch a second page and errors propagate', async (t) =>
   globalThis.fetch = async () => { count++; return { ok: true, json: async () => ({ data: [] }) } }
   assert.deepEqual(await getLatestBeiEod(), { date: null, rows: [] })
   assert.equal(count, 1)
+  clearQueryCache() // Simulate a new read rather than reuse the previous empty result.
   globalThis.fetch = async () => ({ ok: false, status: 403, json: async () => ({ detail: 'Akses ditolak' }) })
   await assert.rejects(getLatestBeiEod(), { message: 'Akses ditolak', status: 403 })
 })

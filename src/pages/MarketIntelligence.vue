@@ -1,10 +1,27 @@
 <script setup>
+import GlobalNotification from '../components/GlobalNotification.vue'
+import { invalidatePage } from '../shared/pageCache'
 import { computed, onMounted, ref } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
-import EquityCurve from '../components/charts/EquityCurve.vue'
-import { getStockHistory } from '../services/market'
-import { getMarketCoverage, getMarketRegime, getMarketSignals, getProviderQuota, createTradingPlan } from '../services/intelligence'
+import BasePagination from '../components/BasePagination.vue'
+import { getMarketCoverage, getMarketRegime, getMarketSignals, publishBeiAnalysis, getBeiPublicationStatus } from '../services/intelligence'
 
+import { useSessionStore } from '../stores/session'
+const session = useSessionStore()
+const dailyPublication = ref(null)
+const publishing = ref(false), publicationResult = ref(null), publicationError = ref('')
+async function publishAnalysis() {
+  if (publishing.value || dailyPublication.value?.published) return
+  publishing.value = true; publicationError.value = ''; publicationResult.value = null
+  try {
+    const result = await publishBeiAnalysis()
+    invalidatePage('/intelligence')
+    publicationResult.value = result
+    selectedDate.value = result.signal_date; selectedSignal.value = ''
+    await load(0)
+  } catch (err) { publicationError.value = err.message }
+  finally { publishing.value = false }
+}
 const rows = ref([])
 const coverage = ref(null)
 const coverageState = ref('loading')
@@ -12,23 +29,33 @@ const coverageError = ref('')
 const marketRegime = ref(null)
 const marketRegimeState = ref('loading')
 const marketRegimeError = ref('')
-const providerQuota = ref(null)
-const providerQuotaState = ref('loading')
-const providerQuotaError = ref('')
 const state = ref('loading')
 const error = ref('')
 const selectedSignal = ref('')
 const selectedDate = ref('')
+const datesState = ref('ready')
+function todayWib() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
+let loadVersion = 0
+const source = 'bei.public.eod'
+const pageSize = ref(10)
+function changePageSize(size) { pageSize.value = size; return load(0) }
 const offset = ref(0)
 const hasMore = ref(false)
+const totalRows = ref(null)
 const refreshedAt = ref(null)
-const tradingInputs = ref({})
-const tradingPeaks = ref({})
-const tradingPlans = ref({})
-const tradingErrors = ref({})
-const tradingLoading = ref({})
-const tradingCharts = ref({})
+const expandedSignals = ref(new Set())
 
+const beiSummary = computed(() => {
+  const imported = coverage.value?.sources?.find(item => item.source === source)
+  const regime = marketRegime.value
+  const comparable = regime && ['advancers', 'decliners', 'unchanged'].every(key => regime[key] != null)
+    ? regime.advancers + regime.decliners + regime.unchanged : null
+  return { latestDate: imported?.latest_market_date, importedAt: imported?.latest_fetched_at, comparable }
+})
 const counts = computed(() => ({
   total: rows.value.length,
   buy: rows.value.filter(item => item.signal === 'BUY').length,
@@ -57,24 +84,32 @@ function signalLabel(value) {
   return value === 'NO SIGNAL' ? 'No Signal' : value
 }
 async function load(nextOffset = 0) {
+  const expected = ++loadVersion
   state.value = 'loading'
+  coverageState.value = 'loading'; marketRegimeState.value = 'loading'
   error.value = ''
   coverageError.value = ''
-  const [signalsResult, coverageResult, regimeResult, quotaResult] = await Promise.allSettled([
+  const [signalsResult, coverageResult, regimeResult, publicationStatusResult] = await Promise.allSettled([
     getMarketSignals({
-      signal_date: selectedDate.value,
-      signal: selectedSignal.value,
-    }, nextOffset),
-    getMarketCoverage(selectedDate.value),
-    getMarketRegime(selectedDate.value),
-    getProviderQuota(),
+      latest: true,
+      include_total: true,
+      signal: selectedSignal.value, source,
+    }, nextOffset, pageSize.value),
+    getMarketCoverage(todayWib(), source),
+    getMarketRegime(todayWib(), source),
+    getBeiPublicationStatus(),
   ])
 
+  if (expected !== loadVersion) return
+  dailyPublication.value = publicationStatusResult.status === 'fulfilled' ? publicationStatusResult.value : null
   if (signalsResult.status === 'fulfilled') {
     const result = signalsResult.value
     rows.value = Array.isArray(result.data) ? result.data : []
+    if (rows.value[0]?.signal_date) selectedDate.value = rows.value[0].signal_date
     offset.value = nextOffset
+    expandedSignals.value = new Set()
     hasMore.value = Boolean(result.meta?.has_more)
+    totalRows.value = Number.isInteger(result.meta?.total) && result.meta.total >= 0 ? result.meta.total : null
     refreshedAt.value = new Date()
     state.value = 'ready'
   } else {
@@ -102,359 +137,186 @@ async function load(nextOffset = 0) {
     marketRegimeState.value = 'error'
   }
 
-  if (quotaResult.status === 'fulfilled') {
-    providerQuota.value = quotaResult.value.data || null
-    providerQuotaState.value = 'ready'
-    providerQuotaError.value = ''
-  } else {
-    providerQuota.value = null
-    providerQuotaError.value = quotaResult.reason?.message || 'Meter kuota belum dapat dimuat.'
-    providerQuotaState.value = 'error'
-  }
 }
 function tradingKey(item) { return item.symbol + ':' + item.source }
-async function calculatePlan(item) {
+function toggleSignal(item) {
   const key = tradingKey(item)
-  const entry = Number(tradingInputs.value[key])
-  const peakRaw = tradingPeaks.value[key]
-  if (!Number.isFinite(entry) || entry <= 0) {
-    tradingErrors.value[key] = 'Masukkan harga entry yang valid dan lebih besar dari nol.'
-    return
-  }
-  const payload = { entry_price: entry }
-  if (peakRaw !== undefined && peakRaw !== '') {
-    const peak = Number(peakRaw)
-    if (!Number.isFinite(peak) || peak < entry) {
-      tradingErrors.value[key] = 'Peak harus berupa angka valid dan tidak boleh lebih rendah dari entry.'
-      return
-    }
-    payload.peak_price = peak
-  }
-
-  tradingLoading.value[key] = true
-  tradingErrors.value[key] = ''
-  tradingPlans.value[key] = null
-  tradingCharts.value[key] = []
-  try {
-    const result = await createTradingPlan(item.symbol, item.source, payload)
-    tradingPlans.value[key] = result.data
-    try {
-      const history = await getStockHistory(item.symbol, { source: item.source, limit: 60 }, 0)
-      tradingCharts.value[key] = Array.isArray(history)
-        ? history.slice().reverse()
-          .map(row => ({ date: row.market_date, close_price: row.close_price }))
-          .filter(row => row.close_price != null)
-        : []
-    } catch {
-      // Perhitungan level tetap ditampilkan meski histori chart tidak tersedia.
-      tradingCharts.value[key] = []
-    }
-  } catch (err) {
-    tradingErrors.value[key] = err.message || 'Trading plan tidak dapat dihitung.'
-  } finally {
-    tradingLoading.value[key] = false
-  }
+  const next = new Set(expandedSignals.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  expandedSignals.value = next
 }
 function clearFilters() {
   selectedSignal.value = ''
-  selectedDate.value = ''
+  selectedDate.value = todayWib()
   load(0)
 }
-onMounted(() => load(0))
+async function initialize() {
+  selectedDate.value = todayWib()
+  await load(0)
+}
+onMounted(initialize)
+function refreshSignals() { invalidatePage('/intelligence'); return initialize() }
 </script>
 
 <template>
-  <section class="intelligence-page">
-    <header class="intelligence-heading">
-      <div>
-        <p class="eyebrow">MARKET INTELLIGENCE</p>
-        <h1>Analisis Pasar</h1>
-        <p class="intelligence-intro">Ringkasan sinyal harian saham BEI dengan skor teknikal/fundamental dan komponen sentimen berita 7 hari terakhir jika tersedia.</p>
+  <section data-v-ui-7d7571b7 class="intelligence-page market-data-page min-w-0">
+    <header data-v-ui-7d7571b7 class="page-heading">
+      <div data-v-ui-7d7571b7>
+        <p data-v-ui-7d7571b7 class="eyebrow">MARKET INTELLIGENCE</p>
+        <h1 data-v-ui-7d7571b7>Analisis Pasar</h1>
+        <p data-v-ui-7d7571b7 class="intro">Ringkasan data impor BEI, pergerakan saham, dan hasil analisis yang sudah tersedia.</p>
       </div>
-      <button class="intelligence-refresh" type="button" :disabled="state === 'loading'" @click="load(0)">
-        <span aria-hidden="true">↻</span> {{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <BaseButton v-if="session.can('role.manage')" type="button" :disabled="publishing || state === 'loading' || dailyPublication?.published" @click="publishAnalysis">{{ publishing ? 'Menghitung analisis...' : dailyPublication?.published ? 'Sudah dihitung hari ini' : 'Hitung analisis BEI' }}</BaseButton>
+        <BaseButton variant="primary" class="whitespace-nowrap" type="button" :disabled="publishing || state === 'loading'" @click="refreshSignals">{{ state === 'loading' ? 'Memuat...' : 'Perbarui' }}</BaseButton>
+      </div>
     </header>
+    <GlobalNotification />
 
-    <div class="intelligence-config">
-      <span class="config-dot"></span>
-      <span>Target universe <strong>ALL BEI</strong></span>
-      <span class="config-separator"></span>
-      <span>Strategi <strong>Balanced</strong></span>
-      <span class="config-separator"></span>
-      <span>Target publikasi <strong>Night · WIB</strong></span>
-      <span class="config-note">Sinyal bukan perintah transaksi.</span>
-    </div>
-
-    <section class="quota-panel" aria-label="Pemakaian kuota provider">
-      <div class="quota-panel-heading">
-        <div><h2>Kuota data API</h2><p>Meter reservasi request Api.co.id bulan {{ providerQuota?.usage_month || 'ini' }}</p></div>
-        <span v-if="providerQuotaState === 'ready'" class="quota-local-label">Meter lokal</span>
-      </div>
-      <p v-if="providerQuotaState === 'loading'" class="coverage-state">Memuat status kuota...</p>
-      <p v-else-if="providerQuotaState === 'error'" class="coverage-state" role="status">{{ providerQuotaError }}</p>
-      <div v-else-if="providerQuota" class="quota-content">
-        <div class="quota-numbers">
-          <strong>{{ formatNumber(providerQuota.used) }} <small>/ {{ formatNumber(providerQuota.limit) }} hit</small></strong>
-          <span>{{ formatNumber(providerQuota.remaining) }} hit tersisa</span>
-        </div>
-        <div class="quota-track" role="progressbar" :aria-valuenow="providerQuota.used" :aria-valuemin="0" :aria-valuemax="providerQuota.limit">
-          <span :style="{ width: (providerQuota.limit ? Math.min(100, providerQuota.used / providerQuota.limit * 100) : 0) + '%' }"></span>
-        </div>
-        <p class="quota-disclaimer">Pemakaian yang dicatat aplikasi sebelum setiap request. Bukan angka billing resmi provider dan belum mencakup penggunaan API key dari aplikasi lain.</p>
-      </div>
+    <p v-if="publishing" role="status" class="text-xs text-(--muted)">Sedang menghitung seluruh emiten dari histori BEI tersimpan. Proses dapat memakan beberapa menit.</p>
+    <p v-if="publicationError" role="alert" class="text-xs text-(--error)">{{ publicationError }}</p>
+    <p v-if="publicationResult" role="status" class="text-xs text-(--teal)">Analisis {{ formatDate(publicationResult.signal_date) }} selesai untuk {{ publicationResult.total }} emiten.</p>
+    <p v-if="!session.can('role.manage')" class="text-xs text-(--muted)">Penghitungan analisis dijalankan oleh akun pengelola data.</p>
+    <section class="panel min-w-0 rounded-lg border border-(--line) bg-(--surface) p-3" aria-labelledby="bei-import-summary">
+      <h2 id="bei-import-summary">Ringkasan data BEI</h2>
+      <dl class="m-0 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div><dt class="text-xs text-(--muted)">Tanggal analisis</dt><dd class="m-0 mt-1 text-sm font-semibold">{{ formatDate(selectedDate) }}</dd></div>
+        <div><dt class="text-xs text-(--muted)">Data BEI terbaru tersimpan</dt><dd class="m-0 mt-1 text-sm font-semibold">{{ formatDate(beiSummary.latestDate) }}</dd></div>
+        <div><dt class="text-xs text-(--muted)">Impor terakhir (WIB)</dt><dd class="m-0 mt-1 text-sm font-semibold">{{ formatDateTime(beiSummary.importedAt) }}</dd></div>
+        <div><dt class="text-xs text-(--muted)">Saham dengan pembanding perubahan</dt><dd class="m-0 mt-1 text-sm font-semibold">{{ formatNumber(beiSummary.comparable) }}</dd></div>
+      </dl>
     </section>
-
-    <section class="coverage-panel" aria-label="Cakupan data pasar">
-      <div class="coverage-heading">
-        <div><h2>Cakupan universe emiten</h2><p>Jumlah berdasarkan master emiten dan data yang benar-benar tersimpan.</p></div>
-        <span v-if="coverage?.signal_date">Snapshot {{ formatDate(coverage.signal_date) }} · Master {{ formatDateTime(coverage.universe_imported_at) }}</span>
+    <section data-v-ui-7d7571b7 class="coverage-panel" aria-label="Cakupan data pasar">
+      <div data-v-ui-7d7571b7 class="coverage-heading">
+        <div data-v-ui-7d7571b7><h2 data-v-ui-7d7571b7>Cakupan universe emiten</h2><p data-v-ui-7d7571b7>Jumlah berdasarkan master emiten dan data yang benar-benar tersimpan.</p></div>
+        <span data-v-ui-7d7571b7 v-if="coverage?.signal_date">Snapshot {{ formatDate(coverage.signal_date) }} · Master {{ formatDateTime(coverage.universe_imported_at) }}</span>
       </div>
-      <p v-if="coverageState === 'loading'" class="coverage-state">Memuat cakupan data...</p>
-      <p v-else-if="coverageState === 'error'" class="coverage-state" role="status">{{ coverageError }}</p>
+      <p data-v-ui-7d7571b7 v-if="coverageState === 'loading'" class="coverage-state">Memuat cakupan data...</p>
+      <p data-v-ui-7d7571b7 v-else-if="coverageState === 'error'" class="coverage-state" role="status">{{ coverageError }}</p>
       <template v-else-if="coverage">
-        <div class="coverage-metrics">
-          <article><span>Universe aktif</span><strong>{{ formatNumber(coverage.universe_total) }}</strong><small>Emiten pada master CSV</small></article>
-          <article><span>Data harga tersimpan</span><strong>{{ formatNumber(coverage.price_covered_symbols) }}</strong><small>{{ formatNumber(coverage.price_missing_symbols) }} belum memiliki histori</small></article>
-          <article><span>Harga segar</span><strong>{{ formatNumber(coverage.fresh_price_symbols) }}</strong><small>Data maksimum berumur 5 hari</small></article>
-          <article><span>Harga usang</span><strong>{{ formatNumber(coverage.stale_price_symbols) }}</strong><small>Melewati batas kesegaran 5 hari</small></article>
-          <article><span>Tanggal anomali</span><strong>{{ formatNumber(coverage.future_price_symbols) }}</strong><small>Tanggal pasar berada di masa depan</small></article>
-          <article><span>Sudah diproses</span><strong>{{ formatNumber(coverage.signal_covered_symbols) }}</strong><small>{{ formatNumber(coverage.signal_missing_symbols) }} belum memiliki hasil sinyal</small></article>
-          <article><span>Sinyal teknikal valid</span><strong>{{ formatNumber(coverage.valid_signal_symbols) }}</strong><small>BUY, HOLD, atau SELL</small></article>
-          <article><span>NO SIGNAL</span><strong>{{ formatNumber(coverage.no_signal_symbols) }}</strong><small>Prasyarat data belum terpenuhi</small></article>
+        <div data-v-ui-7d7571b7 class="coverage-metrics">
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Universe aktif</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.universe_total) }}</strong><small data-v-ui-7d7571b7>Emiten pada master CSV</small></article>
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Data harga tersimpan</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.price_covered_symbols) }}</strong><small data-v-ui-7d7571b7>{{ formatNumber(coverage.price_missing_symbols) }} belum memiliki histori</small></article>
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Harga segar</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.fresh_price_symbols) }}</strong><small data-v-ui-7d7571b7>Data maksimum berumur 5 hari</small></article>
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Harga usang</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.stale_price_symbols) }}</strong><small data-v-ui-7d7571b7>Melewati batas kesegaran 5 hari</small></article>
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Tanggal anomali</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.future_price_symbols) }}</strong><small data-v-ui-7d7571b7>Tanggal pasar berada di masa depan</small></article>
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Sudah diproses</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.signal_covered_symbols) }}</strong><small data-v-ui-7d7571b7>{{ formatNumber(coverage.signal_missing_symbols) }} belum memiliki hasil sinyal</small></article>
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Sinyal teknikal valid</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.valid_signal_symbols) }}</strong><small data-v-ui-7d7571b7>BUY, HOLD, atau SELL</small></article>
+          <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>NO SIGNAL</span><strong data-v-ui-7d7571b7>{{ formatNumber(coverage.no_signal_symbols) }}</strong><small data-v-ui-7d7571b7>Prasyarat data belum terpenuhi</small></article>
         </div>
-        <div v-if="coverage.sources?.length" class="coverage-sources">
-          <h3>Cakupan per sumber harga</h3>
-          <div class="coverage-source-table">
-            <table>
-              <thead><tr><th>Sumber</th><th>Emiten dengan harga</th><th>Tanggal pasar terbaru</th><th>Impor terakhir</th></tr></thead>
-              <tbody><tr v-for="source in coverage.sources" :key="source.source">
-                <td>{{ source.source }}</td><td>{{ formatNumber(source.covered_symbols) }}</td>
-                <td>{{ formatDate(source.latest_market_date) }}</td><td>{{ formatDateTime(source.latest_fetched_at) }}</td>
+        <div data-v-ui-7d7571b7 v-if="coverage.sources?.length" class="coverage-sources mt-[13px]">
+          <h3 data-v-ui-7d7571b7>Cakupan per sumber harga</h3>
+          <div data-v-ui-7d7571b7 class="market-table-wrap min-w-0 max-w-full overflow-x-auto">
+            <table data-v-ui-7d7571b7 class="w-full">
+              <thead data-v-ui-7d7571b7><tr data-v-ui-7d7571b7><th data-v-ui-7d7571b7>Sumber</th><th data-v-ui-7d7571b7>Emiten dengan harga</th><th data-v-ui-7d7571b7>Tanggal pasar terbaru</th><th data-v-ui-7d7571b7>Impor terakhir</th></tr></thead>
+              <tbody data-v-ui-7d7571b7><tr data-v-ui-7d7571b7 v-for="source in coverage.sources" :key="source.source">
+                <td data-v-ui-7d7571b7>BEI EOD</td><td data-v-ui-7d7571b7>{{ formatNumber(source.covered_symbols) }}</td>
+                <td data-v-ui-7d7571b7>{{ formatDate(source.latest_market_date) }}</td><td data-v-ui-7d7571b7>{{ formatDateTime(source.latest_fetched_at) }}</td>
               </tr></tbody>
             </table>
           </div>
         </div>
-        <p class="coverage-note">Cakupan mengikuti isi master emiten yang diimpor. Angka ini bukan bukti bahwa master CSV sudah identik dengan seluruh daftar resmi IDX. Harga yang tidak tersedia tidak diisi atau diperkirakan.</p>
+        <p data-v-ui-7d7571b7 class="coverage-note">Cakupan mengikuti isi master emiten yang diimpor. Angka ini bukan bukti bahwa master CSV sudah identik dengan seluruh daftar resmi IDX. Harga yang tidak tersedia tidak diisi atau diperkirakan.</p>
       </template>
     </section>
 
-    <section class="regime-panel" aria-label="Kondisi pasar dan kekuatan sektor">
-      <div class="regime-heading"><div><h2>Kondisi pasar</h2><p>Breadth emiten dan partisipasi sektor dari satu sumber harga.</p></div><span v-if="marketRegime?.signal_date">Acuan {{ formatDate(marketRegime.signal_date) }}</span></div>
-      <p v-if="marketRegimeState === 'loading'" class="coverage-state">Menghitung breadth pasar...</p>
-      <p v-else-if="marketRegimeState === 'error'" class="coverage-state" role="status">{{ marketRegimeError }}</p>
+    <section data-v-ui-7d7571b7 class="regime-panel" aria-label="Kondisi pasar dan kekuatan sektor">
+      <div data-v-ui-7d7571b7 class="regime-heading"><div data-v-ui-7d7571b7><h2 data-v-ui-7d7571b7>Kondisi pasar</h2><p data-v-ui-7d7571b7>Breadth emiten dari ringkasan historis BEI EOD.</p></div><span data-v-ui-7d7571b7 v-if="marketRegime?.signal_date">Acuan {{ formatDate(marketRegime.signal_date) }}</span></div>
+      <p data-v-ui-7d7571b7 v-if="marketRegimeState === 'loading'" class="coverage-state">Menghitung breadth pasar...</p>
+      <p data-v-ui-7d7571b7 v-else-if="marketRegimeState === 'error'" class="coverage-state" role="status">{{ marketRegimeError }}</p>
       <template v-else-if="marketRegime">
-        <div class="regime-summary">
-          <div :class="['regime-status', 'regime-' + marketRegime.regime.toLowerCase()]"><span>Market breadth</span><strong>{{ marketRegime.regime === 'INSUFFICIENT_DATA' ? 'Data belum cukup' : marketRegime.regime }}</strong></div>
-          <div><span>Advancers / Decliners</span><strong>{{ formatNumber(marketRegime.advancers) }} / {{ formatNumber(marketRegime.decliners) }}</strong></div>
-          <div><span>Di atas SMA20</span><strong>{{ marketRegime.above_sma20_pct == null ? '—' : formatNumber(marketRegime.above_sma20_pct) + '%' }}</strong><small>{{ formatNumber(marketRegime.sma20_sample) }} emiten</small></div>
-          <div><span>Di atas SMA50</span><strong>{{ marketRegime.above_sma50_pct == null ? '—' : formatNumber(marketRegime.above_sma50_pct) + '%' }}</strong><small>{{ formatNumber(marketRegime.sma50_sample) }} emiten</small></div>
-          <div><span>Cakupan harga</span><strong>{{ formatNumber(marketRegime.price_covered_symbols) }} / {{ formatNumber(marketRegime.universe_total) }}</strong><small>{{ marketRegime.coverage_pct == null ? '—' : formatNumber(marketRegime.coverage_pct) + '%' }}</small></div>
-          <div><span>Rata-rata perubahan</span><strong>{{ marketRegime.average_change_pct == null ? '—' : formatNumber(marketRegime.average_change_pct) + '%' }}</strong></div>
+        <div data-v-ui-7d7571b7 class="regime-summary">
+                    <div data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Advancers / Decliners</span><strong data-v-ui-7d7571b7>{{ formatNumber(marketRegime.advancers) }} / {{ formatNumber(marketRegime.decliners) }}</strong></div>
+          <div data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Cakupan harga</span><strong data-v-ui-7d7571b7>{{ formatNumber(marketRegime.price_covered_symbols) }} / {{ formatNumber(marketRegime.universe_total) }}</strong><small data-v-ui-7d7571b7>{{ marketRegime.coverage_pct == null ? '—' : formatNumber(marketRegime.coverage_pct) + '%' }}</small></div>
+          <div data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Rata-rata perubahan</span><strong data-v-ui-7d7571b7>{{ marketRegime.average_change_pct == null ? '—' : formatNumber(marketRegime.average_change_pct) + '%' }}</strong></div>
         </div>
-        <div v-if="marketRegime.sectors?.length" class="regime-sector-table"><h3>Kekuatan sektor IDX-IC</h3><div class="coverage-source-table"><table><thead><tr><th>Sektor</th><th>Emiten</th><th>Rata-rata perubahan</th><th>Di atas SMA20</th><th>Naik / Turun</th></tr></thead><tbody><tr v-for="sector in marketRegime.sectors" :key="sector.sector_code"><td>{{ sector.sector_name }}</td><td>{{ formatNumber(sector.symbols) }}</td><td>{{ sector.average_change_pct == null ? '—' : formatNumber(sector.average_change_pct) + '%' }}</td><td>{{ sector.above_sma20_pct == null ? '—' : formatNumber(sector.above_sma20_pct) + '%' }}</td><td>{{ formatNumber(sector.advancers) }} / {{ formatNumber(sector.decliners) }}</td></tr></tbody></table></div></div>
-        <p class="regime-note">Ini indikator breadth emiten, bukan prediksi IHSG. Regime tidak diterbitkan jika cakupan di bawah 30 emiten atau 30% universe. Hanya data yang tersedia pada cutoff publikasi 20:45 WIB yang digunakan.</p>
+        <div data-v-ui-7d7571b7 v-if="marketRegime.sectors?.length" class="regime-sector-table mt-[16px]"><h3 data-v-ui-7d7571b7>Kekuatan sektor IDX-IC</h3><div data-v-ui-7d7571b7 class="market-table-wrap min-w-0 max-w-full overflow-x-auto"><table data-v-ui-7d7571b7 class="w-full"><thead data-v-ui-7d7571b7><tr data-v-ui-7d7571b7><th data-v-ui-7d7571b7>Sektor</th><th data-v-ui-7d7571b7>Emiten</th><th data-v-ui-7d7571b7>Rata-rata perubahan</th><th data-v-ui-7d7571b7>Naik / Turun</th></tr></thead><tbody data-v-ui-7d7571b7><tr data-v-ui-7d7571b7 v-for="sector in marketRegime.sectors" :key="sector.sector_code"><td data-v-ui-7d7571b7>{{ sector.sector_name }}</td><td data-v-ui-7d7571b7>{{ formatNumber(sector.symbols) }}</td><td data-v-ui-7d7571b7>{{ sector.average_change_pct == null ? '—' : formatNumber(sector.average_change_pct) + '%' }}</td><td data-v-ui-7d7571b7>{{ formatNumber(sector.advancers) }} / {{ formatNumber(sector.decliners) }}</td></tr></tbody></table></div></div>
+        <p data-v-ui-7d7571b7 class="regime-note mt-[12px] leading-[1.5]">BEI EOD · Acuan {{ formatDate(marketRegime.signal_date) }}. Menggunakan data terbaru per saham maksimal lima hari kalender sebelum acuan; tanggal antar saham dapat berbeda. Data dibatasi hingga 20:45 WIB atau waktu sekarang jika lebih awal; waktu impor per data belum ditampilkan. Jumlah naik dan turun dihitung dari penutupan dan selisih tercatat; data tanpa pembanding tidak dihitung. Bukan prediksi IHSG. SMA dan label regime belum tersedia dari ringkasan ini.</p>
       </template>
     </section>
 
-    <section v-if="state === 'loading' && !rows.length" class="intelligence-state" aria-live="polite">
-      <span class="intelligence-spinner" aria-hidden="true"></span>
-      <strong>Memuat hasil analisis...</strong>
-      <p>Mengambil sinyal yang sudah dipublikasikan backend.</p>
+    <section data-v-ui-7d7571b7 v-if="state === 'loading' && !rows.length" class="intelligence-state" aria-live="polite">
+      <span data-v-ui-7d7571b7 class="intelligence-spinner w-[22px] h-[22px] [border:2px_solid_var(--line)] [border-top-color:var(--blue)] rounded-[50%] [animation:spin_.8s_linear_infinite]" aria-hidden="true"></span>
+      <strong data-v-ui-7d7571b7>Memuat hasil analisis...</strong>
+      <p data-v-ui-7d7571b7>Mengambil sinyal yang sudah dipublikasikan backend.</p>
     </section>
-    <section v-else-if="state === 'denied'" class="intelligence-state" role="alert">
-      <strong>Akses Market Intelligence tidak tersedia</strong>
-      <p>Akun ini belum memiliki izin melihat data pasar.</p>
+    <section data-v-ui-7d7571b7 v-else-if="state === 'denied'" class="intelligence-state" role="alert">
+      <strong data-v-ui-7d7571b7>Akses Market Intelligence tidak tersedia</strong>
+      <p data-v-ui-7d7571b7>Akun ini belum memiliki izin melihat data pasar.</p>
     </section>
-    <section v-else-if="state === 'error'" class="intelligence-state" role="alert">
-      <strong>Data analisis gagal dimuat</strong>
-      <p>{{ error }}</p>
-      <button class="intelligence-refresh" @click="load">Coba lagi</button>
+    <section data-v-ui-7d7571b7 v-else-if="state === 'error'" class="intelligence-state" role="alert">
+      <strong data-v-ui-7d7571b7>Data analisis gagal dimuat</strong>
+      <p data-v-ui-7d7571b7>{{ error }}</p>
+      <BaseButton data-v-ui-7d7571b7 class="intelligence-refresh" @click="datesState === 'error' ? initialize() : load(offset)">Coba lagi</BaseButton>
     </section>
 
     <template v-else>
-      <section class="intelligence-kpis" aria-label="Ringkasan sinyal">
-        <article><span>Hasil halaman ini</span><strong>{{ counts.total }}</strong><small>Simbol dan sumber</small></article>
-        <article class="kpi-buy"><span>BUY</span><strong>{{ counts.buy }}</strong><small>Skor gabungan dengan gerbang teknikal</small></article>
-        <article class="kpi-hold"><span>HOLD</span><strong>{{ counts.hold }}</strong><small>Belum ada keunggulan skor dan teknikal</small></article>
-        <article class="kpi-sell"><span>SELL</span><strong>{{ counts.sell }}</strong><small>Skor lemah dengan konfirmasi teknikal</small></article>
-        <article class="kpi-none"><span>NO SIGNAL</span><strong>{{ counts.none }}</strong><small>Data belum memenuhi syarat</small></article>
+      <section data-v-ui-7d7571b7 class="intelligence-kpis" aria-label="Ringkasan sinyal">
+        <article data-v-ui-7d7571b7><span data-v-ui-7d7571b7>Hasil halaman ini</span><strong data-v-ui-7d7571b7>{{ counts.total }}</strong><small data-v-ui-7d7571b7>Saham dari sumber BEI EOD</small></article>
+        <article data-v-ui-7d7571b7 class="kpi-buy"><span data-v-ui-7d7571b7>BUY</span><strong data-v-ui-7d7571b7>{{ counts.buy }}</strong><small data-v-ui-7d7571b7>Hasil BUY tersimpan</small></article>
+        <article data-v-ui-7d7571b7 class="kpi-hold"><span data-v-ui-7d7571b7>HOLD</span><strong data-v-ui-7d7571b7>{{ counts.hold }}</strong><small data-v-ui-7d7571b7>Hasil HOLD tersimpan</small></article>
+        <article data-v-ui-7d7571b7 class="kpi-sell"><span data-v-ui-7d7571b7>SELL</span><strong data-v-ui-7d7571b7>{{ counts.sell }}</strong><small data-v-ui-7d7571b7>Hasil SELL tersimpan</small></article>
+        <article data-v-ui-7d7571b7 class="kpi-none"><span data-v-ui-7d7571b7>NO SIGNAL</span><strong data-v-ui-7d7571b7>{{ counts.none }}</strong><small data-v-ui-7d7571b7>Data belum memenuhi syarat</small></article>
       </section>
 
-      <section class="intelligence-panel">
-        <div class="intelligence-panel-head">
-          <div><h2>Sinyal saham</h2><p>Setiap sinyal menyertakan alasan, risiko, tanggal data, dan sumbernya.</p></div>
-          <span v-if="refreshedAt" class="intelligence-updated">Diperbarui {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) }} WIB</span>
+      <section data-v-ui-7d7571b7 class="panel intelligence-panel bg-(--surface) [border:1px_solid_var(--line)] rounded-[13px] [overflow:visible]">
+        <div data-v-ui-7d7571b7 class="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div data-v-ui-7d7571b7><h2 data-v-ui-7d7571b7>Sinyal saham</h2><p data-v-ui-7d7571b7>Setiap sinyal menyertakan alasan, risiko, tanggal data, dan sumbernya.</p></div>
+          <span data-v-ui-7d7571b7 v-if="refreshedAt" class="intelligence-updated text-(--muted) text-[.7rem] whitespace-nowrap">Diperbarui {{ refreshedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) }} WIB</span>
         </div>
-        <div class="intelligence-filters">
-          <label>Tanggal sinyal<input v-model="selectedDate" type="date" @change="load(0)"></label>
-          <label>Jenis sinyal<BaseSelect v-model="selectedSignal" @change="load(0)" :options="[{ value: '', label: 'Semua sinyal' }, { value: 'BUY', label: 'BUY' }, { value: 'HOLD', label: 'HOLD' }, { value: 'SELL', label: 'SELL' }, { value: 'NO SIGNAL', label: 'NO SIGNAL' }]" /></label>
-          <button class="intelligence-clear" type="button" :disabled="!selectedDate && !selectedSignal" @click="clearFilters">Reset filter</button>
+        <div class="grid min-w-0 grid-cols-1 items-end gap-3 mb-3 sm:grid-cols-[minmax(0,190px)_minmax(0,200px)_auto]">
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <span class="text-xs font-semibold text-(--muted)">Tanggal analisis</span>
+            <span class="text-sm text-(--ink)">{{ formatDate(selectedDate) }}</span>
+          </div>
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <span class="text-xs font-semibold text-(--muted)">Jenis sinyal</span>
+            <BaseSelect v-model="selectedSignal" aria-label="Jenis sinyal" @change="load(0)" :options="[{ value: '', label: 'Semua sinyal' }, { value: 'BUY', label: 'BUY' }, { value: 'HOLD', label: 'HOLD' }, { value: 'SELL', label: 'SELL' }, { value: 'NO SIGNAL', label: 'NO SIGNAL' }]" />
+          </div>
+          <BaseButton type="button" class="justify-self-start" :disabled="!selectedDate && !selectedSignal" @click="clearFilters">Reset filter</BaseButton>
         </div>
 
-        <p v-if="state === 'loading'" class="intelligence-inline-state">Memperbarui data...</p>
-        <div v-else-if="!rows.length" class="intelligence-empty">
-          <strong>Belum ada sinyal untuk filter ini</strong>
-          <p>Hasil akan muncul setelah pipeline nightly berjalan dan data tervalidasi tersimpan.</p>
+        <p data-v-ui-7d7571b7 v-if="state === 'loading'" class="py-3 text-xs text-(--muted)">Memperbarui data...</p>
+        <div data-v-ui-7d7571b7 v-else-if="!rows.length" class="py-3 text-xs text-(--muted)">
+          <strong data-v-ui-7d7571b7>Belum ada sinyal untuk filter ini</strong>
+          <p data-v-ui-7d7571b7>Belum ada hasil analisis BEI yang tersimpan untuk tanggal ini. Impor harga tidak otomatis menerbitkan sinyal. Pilih tanggal analisis yang sesuai. Halaman menampilkan satu hasil terbaru per saham. Gunakan Hitung analisis BEI untuk memperbaruinya sekali sehari.</p>
         </div>
-        <div v-else class="intelligence-table-wrap">
-          <table>
-            <thead><tr><th>Saham</th><th>Sinyal</th><th>Skor</th><th>Probabilitas / confidence</th><th>Tanggal data</th><th>Sumber</th><th>Alasan utama</th></tr></thead>
-            <tbody>
-              <tr v-for="item in rows" :key="`${item.symbol}-${item.source}`">
-                <td class="ticker-cell">{{ item.symbol }}<small v-if="item.issuer_name">{{ item.issuer_name }}</small></td>
-                <td><span class="signal-badge" :class="`signal-${item.signal.toLowerCase().replace(' ', '-')}`">{{ signalLabel(item.signal) }}</span></td>
-                <td class="number-cell">{{ formatNumber(item.score) }}</td>
-                <td class="number-cell">{{ item.confidence == null ? 'Belum dikalibrasi' : formatNumber(item.confidence) + '%' }}</td>
-                <td>{{ formatDate(item.market_date) }}</td>
-                <td><span class="source-label">{{ item.source }}</span></td>
-                <td class="reason-cell">
-                  <details>
-                    <summary>{{ item.rationale?.[0] || 'Tidak ada alasan tersedia' }}</summary>
-                    <div class="signal-detail">
-                      <strong>Rasional</strong>
-                      <ul><li v-for="reason in item.rationale || []" :key="reason">{{ reason }}</li></ul>
-                      <strong>Catatan risiko</strong>
-                      <ul><li v-for="risk in item.risk_notes || []" :key="risk">{{ risk }}</li></ul>
-                      <section class="trading-plan-box">
-                        <strong>Trading Plan · ATR 14</strong>
-                        <p>Masukkan harga entry rencana untuk menghitung Stop Loss, Trailing Stop, dan Take Profit dari histori sumber ini.</p>
-                        <div class="trading-plan-controls">
-                          <input v-model="tradingInputs[tradingKey(item)]" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Harga entry (Rp)" :aria-label="'Harga entry ' + item.symbol">
-                          <input v-model="tradingPeaks[tradingKey(item)]" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Peak harga (opsional)" :aria-label="'Peak harga ' + item.symbol">
-                          <button type="button" :disabled="tradingLoading[tradingKey(item)]" @click="calculatePlan(item)">{{ tradingLoading[tradingKey(item)] ? 'Menghitung...' : 'Hitung level' }}</button>
-                        </div>
-                        <p v-if="tradingErrors[tradingKey(item)]" class="trading-plan-error" role="alert">{{ tradingErrors[tradingKey(item)] }}</p>
-                        <div v-if="tradingPlans[tradingKey(item)]" class="trading-plan-levels">
-                          <div><span>Entry</span><strong>Rp {{ formatNumber(tradingPlans[tradingKey(item)].entry_price) }}</strong></div>
-                          <div><span>Stop Loss</span><strong class="plan-negative">Rp {{ formatNumber(tradingPlans[tradingKey(item)].stop_loss) }}</strong></div>
-                          <div><span>Trailing Stop saat ini</span><strong>Rp {{ formatNumber(tradingPlans[tradingKey(item)].trailing_stop.current) }}</strong></div>
-                          <div><span>Aktivasi trailing</span><strong>Rp {{ formatNumber(tradingPlans[tradingKey(item)].trailing_stop.activation_price) }}</strong></div>
-                          <div><span>Take Profit 1 · 1.5R</span><strong class="plan-positive">Rp {{ formatNumber(tradingPlans[tradingKey(item)].take_profit.tp_1) }}</strong></div>
-                          <div><span>Take Profit 2 · 2R</span><strong class="plan-positive">Rp {{ formatNumber(tradingPlans[tradingKey(item)].take_profit.tp_2) }}</strong></div>
-                          <div><span>Take Profit 3 · 3R</span><strong class="plan-positive">Rp {{ formatNumber(tradingPlans[tradingKey(item)].take_profit.tp_3) }}</strong></div>
-                          <div><span>ATR 14 · Risiko</span><strong>{{ formatNumber(tradingPlans[tradingKey(item)].atr_14) }} · {{ formatNumber(tradingPlans[tradingKey(item)].risk_percent) }}%</strong></div>
-                        </div>
-                        <small v-if="tradingPlans[tradingKey(item)]" class="trading-plan-disclaimer">{{ tradingPlans[tradingKey(item)].disclaimer }}</small>
-                        <div v-if="tradingPlans[tradingKey(item)] && tradingCharts[tradingKey(item)]?.length" class="trading-plan-chart">
-                          <strong>Level risiko pada grafik historis</strong>
-                          <EquityCurve :points="tradingCharts[tradingKey(item)]" value-key="close_price" prefix="Rp " label="Grafik harga historis dengan level trading plan"
-                            :reference-lines="[
-                              { label: 'Entry', value: tradingPlans[tradingKey(item)].entry_price, kind: 'entry' },
-                              { label: 'Stop Loss', value: tradingPlans[tradingKey(item)].stop_loss, kind: 'stop' },
-                              { label: 'Trailing', value: tradingPlans[tradingKey(item)].trailing_stop.current, kind: 'trailing' },
-                              { label: 'TP1', value: tradingPlans[tradingKey(item)].take_profit.tp_1, kind: 'target' },
-                              { label: 'TP2', value: tradingPlans[tradingKey(item)].take_profit.tp_2, kind: 'target' },
-                              { label: 'TP3', value: tradingPlans[tradingKey(item)].take_profit.tp_3, kind: 'target' }
-                            ]" />
-                        </div>
-                      </section>
-                      <small>Data {{ formatDate(item.market_date) }} · {{ item.data_status }} · Target trading belum ditentukan.</small>
-                    </div>
-                  </details>
+        <div data-v-ui-7d7571b7 v-else class="market-table-wrap min-w-0 max-w-full overflow-x-auto" role="region" aria-label="Sinyal saham BEI" tabindex="0">
+          <table data-v-ui-7d7571b7 class="w-full">
+
+            <thead data-v-ui-7d7571b7><tr data-v-ui-7d7571b7><th data-v-ui-7d7571b7>Saham</th><th data-v-ui-7d7571b7>Sinyal</th><th data-v-ui-7d7571b7>Skor</th><th data-v-ui-7d7571b7>Tanggal data</th><th data-v-ui-7d7571b7>Sumber</th><th data-v-ui-7d7571b7>Alasan utama</th></tr></thead>
+            <tbody data-v-ui-7d7571b7>
+              <template v-for="item in rows" :key="`${item.symbol}-${item.source}`">
+              <tr data-v-ui-7d7571b7 class="signal-row cursor-pointer" @click="toggleSignal(item)">
+                <td data-v-ui-7d7571b7><button type="button" class="stock-detail-trigger p-0 font-semibold text-(--blue)" :aria-label="`Lihat detail ${item.symbol}`" :aria-expanded="expandedSignals.has(tradingKey(item))" @click.stop="toggleSignal(item)">{{ item.symbol }}</button></td>
+                <td data-v-ui-7d7571b7><span data-v-ui-7d7571b7 class="signal-badge inline-flex p-[4px_8px] rounded-[999px] text-[.66rem] font-semibold whitespace-nowrap" :class="`signal-${item.signal.toLowerCase().replace(' ', '-')}`">{{ signalLabel(item.signal) }}</span></td>
+                <td data-v-ui-7d7571b7 class="number-cell [font-variant-numeric:tabular-nums]">{{ formatNumber(item.score) }}</td>
+                <td data-v-ui-7d7571b7>{{ formatDate(item.market_date) }}</td>
+                <td data-v-ui-7d7571b7><span data-v-ui-7d7571b7 class="source-label text-(--muted) text-[.7rem]">BEI EOD</span></td>
+                <td data-v-ui-7d7571b7 class="reason-cell min-w-[230px] max-w-[390px]">
+                  <span class="inline-block max-w-[320px] truncate align-middle" :title="item.rationale?.[0] || 'Tidak ada alasan tersedia'">{{ item.rationale?.[0] || 'Tidak ada alasan tersedia' }}</span>
                 </td>
               </tr>
+              <tr data-v-ui-7d7571b7 v-if="expandedSignals.has(tradingKey(item))" class="signal-detail-row">
+                <td data-v-ui-7d7571b7 colspan="6">
+                    <div data-v-ui-7d7571b7 class="signal-detail p-[4px_0] text-(--muted) text-[.72rem] leading-[1.5]">
+                      <p v-if="item.issuer_name" class="m-0">{{ item.issuer_name }}</p><strong data-v-ui-7d7571b7>Rasional</strong>
+                      <ul data-v-ui-7d7571b7><li data-v-ui-7d7571b7 v-for="reason in item.rationale || []" :key="reason">{{ reason }}</li></ul>
+                      <strong data-v-ui-7d7571b7>Catatan risiko</strong>
+                      <ul data-v-ui-7d7571b7><li data-v-ui-7d7571b7 v-for="risk in item.risk_notes || []" :key="risk">{{ risk }}</li></ul>
+                      <p v-if="item.created_at">Dihitung {{ formatDateTime(item.created_at) }} WIB</p>
+                      <small data-v-ui-7d7571b7>Data {{ formatDate(item.market_date) }} · {{ item.data_status }} · Target trading belum ditentukan.</small>
+                    </div>
+                </td>
+              </tr>
+              </template>
             </tbody>
           </table>
         </div>
-        <footer class="intelligence-pagination">
-          <span>Halaman {{ Math.floor(offset / 200) + 1 }}</span>
-          <div>
-            <button type="button" :disabled="offset === 0 || state === 'loading'" @click="load(Math.max(0, offset - 200))">← Sebelumnya</button>
-            <button type="button" :disabled="!hasMore || state === 'loading'" @click="load(offset + 200)">Berikutnya →</button>
-          </div>
-        </footer>
+        <div><BasePagination v-if="rows.length || offset || totalRows === 0" :offset="offset" :page-size="pageSize" :total="totalRows" :has-more="hasMore" :disabled="state === 'loading'" label="Halaman sinyal BEI" @change="load" @size-change="changePageSize" /></div>
       </section>
-      <p class="intelligence-disclaimer">Sinyal saat ini merupakan heuristik: skor teknikal/fundamental digabung dengan komponen sentimen judul berita berbobot 10% jika berita relevan tersedia. Tanpa berita, komponen tersebut tidak diimputasi. Sentimen bukan ML, analisis isi penuh, atau verifikasi fakta. Kondisi indeks/makro, likuiditas, aksi korporasi, dan kalender perdagangan resmi belum menjadi komponen skor. NO SIGNAL berarti prasyarat data belum terpenuhi, bukan rekomendasi untuk membeli atau menjual.</p>
+      <p data-v-ui-7d7571b7 class="intelligence-disclaimer m-[12px_2px_0] text-(--muted) text-[.7rem] leading-[1.5]">Skor bukan probabilitas atau jaminan hasil. Analisis hanya memakai hasil BEI yang tersimpan; NO SIGNAL berarti syarat data belum terpenuhi. Data ringkasan belum mendukung trading plan ATR.</p>
     </template>
   </section>
 </template>
-
-<style scoped>
-.quota-panel{margin:0 0 16px;padding:13px 15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
-.quota-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.quota-panel-heading h2{margin:0 0 3px;font-size:.9rem}.quota-panel-heading p{margin:0;color:var(--muted);font-size:.7rem}
-.quota-local-label{padding:4px 7px;border-radius:6px;background:var(--app-bg);border:1px solid var(--line);color:var(--muted);font-size:.64rem}
-.quota-content{margin-top:10px}.quota-numbers{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.quota-numbers strong{font-size:1.05rem;font-variant-numeric:tabular-nums}.quota-numbers strong small{font-size:.72rem;color:var(--muted);font-weight:500}.quota-numbers>span{font-size:.72rem;color:var(--muted)}
-.quota-track{height:7px;margin-top:8px;border-radius:99px;overflow:hidden;background:var(--app-bg)}.quota-track span{display:block;height:100%;border-radius:inherit;background:var(--blue);transition:width .2s ease}
-.quota-disclaimer{margin:7px 0 0;color:var(--muted);font-size:.64rem;line-height:1.45}
-.coverage-panel{margin:0 0 16px;padding:15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
-.coverage-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
-.coverage-heading h2{margin:0 0 4px;font-size:.95rem}.coverage-heading p,.coverage-heading>span{margin:0;color:var(--muted);font-size:.72rem}
-.coverage-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.coverage-metrics article{min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--app-bg)}
-.coverage-metrics span,.coverage-metrics small{display:block;color:var(--muted);font-size:.67rem;line-height:1.4}
-.coverage-metrics strong{display:block;margin:5px 0;font-size:1.25rem;font-variant-numeric:tabular-nums}
-.coverage-sources{margin-top:13px}.coverage-sources h3{margin:0 0 7px;font-size:.78rem}
-.coverage-source-table{overflow-x:auto}.coverage-source-table table{width:100%;border-collapse:collapse;text-align:left;font-size:.7rem}
-.coverage-source-table th,.coverage-source-table td{padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}
-.coverage-source-table th{color:var(--muted);font-size:.65rem}
-.coverage-note,.coverage-state{margin:10px 0 0;color:var(--muted);font-size:.68rem;line-height:1.5}
-.intelligence-page{max-width:1440px;margin:0 auto;padding:clamp(18px,2.2vw,30px);color:var(--ink)}
-.intelligence-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:18px}
-.intelligence-heading h1{font-size:clamp(1.55rem,2.2vw,2rem);letter-spacing:-.045em;margin:5px 0 7px}
-.intelligence-intro{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5;max-width:680px}
-.intelligence-refresh{background:var(--blue);color:var(--button-text);border:1px solid var(--blue);border-radius:9px;padding:9px 14px;font-size:.82rem;font-weight:700;text-decoration:none;white-space:nowrap}
-.intelligence-refresh:disabled{opacity:.55;cursor:wait}
-.intelligence-config{display:flex;align-items:center;flex-wrap:wrap;gap:11px;padding:11px 14px;background:var(--surface);border:1px solid var(--line);border-radius:11px;color:var(--muted);font-size:.78rem;margin-bottom:16px}
-.intelligence-config strong{color:var(--ink);font-weight:700}
-.config-dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
-.config-separator{height:15px;width:1px;background:var(--line)}
-.config-note{margin-left:auto;font-size:.72rem}
-.intelligence-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
-.intelligence-kpis article{min-width:0;padding:13px 15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
-.intelligence-kpis span{display:block;color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.03em}
-.intelligence-kpis strong{display:block;font-size:1.55rem;letter-spacing:-.04em;margin:6px 0 2px}
-.intelligence-kpis small{display:block;color:var(--muted);font-size:.68rem;line-height:1.35}
-.kpi-buy strong{color:#16a34a}.kpi-hold strong{color:#3b82f6}.kpi-sell strong{color:#dc2626}.kpi-none strong{color:var(--muted)}
-.intelligence-panel{background:var(--surface);border:1px solid var(--line);border-radius:13px;overflow:hidden}
-.intelligence-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 18px 12px}
-.intelligence-panel-head h2{font-size:1rem;margin:0 0 4px;letter-spacing:-.025em}
-.intelligence-panel-head p{margin:0;color:var(--muted);font-size:.76rem}
-.intelligence-updated{color:var(--muted);font-size:.7rem;white-space:nowrap}
-.intelligence-filters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:0 18px 14px}
-.intelligence-filters label{display:grid;gap:5px;color:var(--muted);font-size:.7rem;font-weight:600}
-.intelligence-filters input{height:34px;min-width:150px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.78rem}
-.intelligence-clear{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:.75rem;text-decoration:none}
-.intelligence-clear:disabled{opacity:.4;cursor:not-allowed}
-.intelligence-table-wrap{overflow-x:auto}
-.intelligence-table-wrap table{width:100%;border-collapse:collapse;text-align:left;font-size:.76rem}
-.intelligence-table-wrap th{padding:10px 12px;color:var(--muted);background:color-mix(in srgb,var(--surface) 88%,var(--app-bg));font-size:.66rem;font-weight:700;white-space:nowrap}
-.intelligence-table-wrap td{padding:12px;border-top:1px solid var(--line);vertical-align:top}
-.ticker-cell{font-weight:800;letter-spacing:.02em}.ticker-cell small{display:block;margin-top:3px;color:var(--muted);font-size:.65rem;font-weight:500;letter-spacing:0;line-height:1.35}.number-cell{font-variant-numeric:tabular-nums}
-.signal-badge{display:inline-flex;padding:4px 8px;border-radius:999px;font-size:.66rem;font-weight:800;white-space:nowrap}
-.signal-buy{background:rgba(22,163,74,.12);color:#16a34a}.signal-hold{background:var(--line);color:var(--muted)}.signal-sell{background:rgba(220,38,38,.12);color:#dc2626}.signal-no-signal{background:rgba(100,116,139,.12);color:var(--muted)}
-.source-label{color:var(--muted);font-size:.7rem}
-.reason-cell{min-width:230px;max-width:390px}
-.reason-cell details summary{cursor:pointer;color:var(--ink);line-height:1.45}
-.signal-detail{padding:10px 0 2px;color:var(--muted);font-size:.72rem;line-height:1.5}
-.signal-detail strong{color:var(--ink)}.signal-detail ul{margin:4px 0 10px;padding-left:17px}.signal-detail small{font-size:.66rem}
-.trading-plan-box{margin:12px 0;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--app-bg)}
-.trading-plan-box>strong{font-size:.75rem}.trading-plan-box>p{margin:4px 0 9px;font-size:.68rem;color:var(--muted)}
-.trading-plan-controls{display:flex;gap:7px;max-width:560px}.trading-plan-controls input{flex:1;min-width:0;width:0;height:33px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:.74rem}
-.trading-plan-controls button{padding:0 11px;border:1px solid var(--blue);border-radius:7px;background:var(--blue);color:var(--button-text);font-size:.7rem;font-weight:700}.trading-plan-controls button:disabled{opacity:.55}
-.trading-plan-error{color:var(--error)!important;font-size:.7rem!important}.trading-plan-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
-.trading-plan-levels div{min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.trading-plan-levels span{display:block;color:var(--muted);font-size:.62rem}
-.trading-plan-levels strong{display:block;margin-top:4px;font-size:.73rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.plan-negative{color:var(--error)}.plan-positive{color:#16a34a}
-.trading-plan-disclaimer{display:block;margin-top:8px;color:var(--muted);line-height:1.45}.trading-plan-chart{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.trading-plan-chart>strong{display:block;margin-bottom:7px;font-size:.7rem}@media(max-width:700px){.trading-plan-levels{grid-template-columns:repeat(2,minmax(0,1fr))}.trading-plan-controls{max-width:none}}
-.intelligence-empty,.intelligence-state{display:grid;justify-items:center;text-align:center;gap:7px;padding:48px 18px;color:var(--muted)}
-.intelligence-empty strong,.intelligence-state strong{color:var(--ink)}
-.intelligence-empty p,.intelligence-state p{margin:0;font-size:.8rem}
-.intelligence-inline-state{padding:16px 18px;color:var(--muted);font-size:.78rem}
-.intelligence-pagination{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.72rem}.intelligence-pagination div{display:flex;gap:8px}.intelligence-pagination button{padding:6px 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:.72rem;text-decoration:none}.intelligence-pagination button:disabled{opacity:.4;cursor:not-allowed}.intelligence-disclaimer{margin:12px 2px 0;color:var(--muted);font-size:.7rem;line-height:1.5}
-.intelligence-spinner{width:22px;height:22px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:900px){.intelligence-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.coverage-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.intelligence-page{padding:14px}.coverage-panel{padding:11px}.coverage-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.coverage-heading{flex-direction:column;gap:4px}.intelligence-heading{gap:10px}.intelligence-heading h1{font-size:1.45rem}.intelligence-intro{font-size:.78rem}.intelligence-refresh{padding:8px 10px;font-size:.72rem}.intelligence-config{gap:7px;padding:9px;font-size:.7rem}.config-note{width:100%;margin-left:14px}.intelligence-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.intelligence-kpis article{padding:10px}.intelligence-kpis strong{font-size:1.3rem}.intelligence-panel-head{align-items:flex-start;padding:14px}.intelligence-filters{padding:0 14px 12px}.intelligence-filters label{flex:1;min-width:130px}.intelligence-filters input,.intelligence-filters select{min-width:0;width:100%}.intelligence-table-wrap table{min-width:850px}}
-
-.regime-panel{margin:18px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text)}
-.regime-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
-.regime-heading h2,.regime-sector-table h3{margin:0;font-size:15px}.regime-heading p,.regime-note{margin:5px 0 0;color:var(--muted);font-size:12px}.regime-heading>span{font-size:11px;color:var(--muted)}
-.regime-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
-.regime-summary>div{min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--app-bg)}
-.regime-summary span,.regime-summary small{display:block;color:var(--muted);font-size:11px}.regime-summary strong{display:block;margin-top:6px;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.regime-summary small{margin-top:3px}
-.regime-status strong{font-size:14px}.regime-bullish strong{color:var(--success,#16a34a)}.regime-bearish strong{color:var(--danger,#dc2626)}.regime-mixed strong{color:var(--warning,#d97706)}.regime-insufficient_data strong{color:var(--muted)}
-.regime-sector-table{margin-top:16px}.regime-sector-table h3{margin-bottom:8px}
-.regime-note{margin-top:12px;line-height:1.5}
-@media(max-width:1100px){.regime-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:640px){.regime-panel{padding:13px}.regime-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.regime-heading{flex-direction:column}}
-</style>

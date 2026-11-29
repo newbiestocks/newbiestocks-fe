@@ -1,8 +1,11 @@
 // Baca sinyal Market Intelligence yang sudah dipublikasikan backend.
-export async function getMarketSignals(filters = {}, offset = 0) {
-  const params = new URLSearchParams({ limit: '200', offset: String(offset) })
+export async function getMarketSignals(filters = {}, offset = 0, limit = 200) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
   if (filters.signal_date) params.set('signal_date', filters.signal_date)
   if (filters.signal) params.set('signal', filters.signal)
+  if (filters.source) params.set('source', filters.source)
+  if (filters.latest) params.set('latest', 'true')
+  if (filters.include_total) params.set('include_total', 'true')
   const response = await fetch(`/api/v1/market-intelligence/signals?${params}`, { credentials: 'same-origin' })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
@@ -30,9 +33,10 @@ export async function getMarketRegime(signalDate = '', source = '') {
 
 
 // Coverage is factual metadata from the stored issuer universe and ingestion records.
-export async function getMarketCoverage(signalDate = '') {
+export async function getMarketCoverage(signalDate = '', source = '') {
   const params = new URLSearchParams()
   if (signalDate) params.set('signal_date', signalDate)
+  if (source) params.set('source', source)
   const query = params.toString()
   const response = await fetch(`/api/v1/market-intelligence/coverage${query ? `?${query}` : ''}`, { credentials: 'same-origin' })
   if (!response.ok) {
@@ -74,4 +78,23 @@ export async function getProviderQuota() {
     throw error
   }
   return response.json()
+}
+
+
+export async function publishBeiAnalysis() {
+  const response = await fetch('/api/v1/market-intelligence/publish', { method: 'POST', credentials: 'same-origin', globalLoading: false, globalNotification: false })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const error = new Error(typeof body.detail === 'string' ? body.detail : 'Analisis belum dapat dihitung. Perbarui hasil sebelum mencoba lagi.')
+    error.status = response.status
+    throw error
+  }
+  return body.data
+}
+
+
+export async function getBeiPublicationStatus() {
+  const response = await fetch('/api/v1/market-intelligence/publication-status', { credentials: 'same-origin', apiCache: false })
+  if (!response.ok) throw new Error('Status analisis hari ini belum dapat dimuat.')
+  return (await response.json()).data
 }
