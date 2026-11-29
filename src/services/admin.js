@@ -1,5 +1,5 @@
 // Administrasi hanya dapat dipanggil dengan permission di backend.
-async function request(path, options = {}) {
+async function request(path, options = {}, includeMeta = false) {
   const response = await fetch(`/api/v1${path}`, { credentials: 'same-origin', ...options })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
@@ -7,12 +7,18 @@ async function request(path, options = {}) {
     error.status = response.status
     throw error
   }
-  return (await response.json()).data
+  const result = await response.json()
+  return includeMeta ? result : result.data
 }
 export const admin = {
   users: (offset = 0) => request(`/users?limit=20&offset=${offset}`),
   updateStatus: (id, is_active) => request(`/users/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active }) }),
   audit: (offset = 0) => request(`/system/audit?limit=20&offset=${offset}`),
+  auditPage: (filters = {}, offset = 0, limit = 10) => {
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset), include_total: 'true' })
+    for (const key of ['method', 'category', 'outcome', 'search']) if (filters[key]) query.set(key, filters[key])
+    return request(`/system/audit?${query}`, { apiCache: false }, true)
+  },
   roles: () => request('/roles'),
   permissions: () => request('/permissions'),
   setPermissions: (role, permissions) => request(`/roles/${encodeURIComponent(role)}/permissions`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ permissions }) }),

@@ -1,7 +1,7 @@
 <script setup>
 import CachedMenuPage from './CachedMenuPage.vue'
 // Navigasi bersama untuk halaman setelah login; drawer menutup saat rute berubah.
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { confirmAction } from '../../shared/alert'
 import { auth } from '../../services/auth'
@@ -13,6 +13,7 @@ import { LayoutDashboard, BriefcaseBusiness, ShieldCheck, Database, GitCompareAr
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
+const content = ref(null)
 const collapsed = ref(localStorage.getItem('newbiestocks-sidebar-collapsed') === 'true')
 watch(collapsed, value => localStorage.setItem('newbiestocks-sidebar-collapsed', String(value)))
 const sidebarTooltip = ref(null)
@@ -47,7 +48,7 @@ const navigation = computed(() => [
   { path:'/calendar', label:'Kalender Ekonomi', icon:CalendarDays },
   { path:'/source-settings', label:'Sumber Data', icon:Database },
   { path:'/users', label:'Pengguna dan Role', icon:UsersRound, permission:'user.view' },
-  { path:'/audit', label:'Audit Akses', icon:ClipboardList, permission:'system.audit' },
+  { path:'/audit', label:'Audit Trail', icon:ClipboardList, permission:'system.audit' },
   { path:'/models', label:'Registry Model', icon:BrainCircuit, permission:'model.manage' },
 ].filter(item => canOpenPage(session, item.path)))
 const profileError = ref('')
@@ -57,6 +58,13 @@ onMounted(async () => {
   await session.loadTheme()
 })
 watch(() => route.fullPath, () => { open.value = false; hideSidebarTooltip() })
+watch(() => route.path, async () => {
+  await nextTick()
+  if (content.value) {
+    content.value.scrollTop = 0
+    content.value.scrollLeft = 0
+  }
+}, { flush: 'post' })
 async function logout() {
   const result = await confirmAction('Keluar dari akun?', 'Anda dapat masuk kembali kapan saja.', 'Ya, keluar')
   if (!result.isConfirmed) return
@@ -90,7 +98,7 @@ async function logout() {
           <span data-v-ui-43f34b0e class="topbar-divider w-[1px] h-[24px] bg-(--line)" aria-hidden="true"></span><AccountMenu data-v-ui-43f34b0e :user="user" @logout="logout" />
         </div>
       </header>
-      <main data-v-ui-43f34b0e class="app-content app-content-compact"><p data-v-ui-43f34b0e v-if="error" class="auth-error" role="alert">Keluar gagal: {{ error }}</p><p data-v-ui-43f34b0e v-if="profileError" class="auth-error" role="alert">Profil: {{ profileError }}</p><p data-v-ui-43f34b0e v-if="session.themeError" class="auth-error" role="alert">Pengaturan tema: {{ session.themeError }}</p><div data-v-ui-43f34b0e class="menu-card relative min-w-[0] p-[14px] [border:1px_solid_var(--line)] rounded-[8px] bg-(--surface)"><RouterView v-slot="{ Component, route: menuRoute }"><KeepAlive :max="20"><CachedMenuPage v-if="Component" :key="menuRoute.path" :component="Component" :path="menuRoute.path" /></KeepAlive></RouterView></div></main>
+      <main ref="content" data-v-ui-43f34b0e class="app-content app-content-compact"><p data-v-ui-43f34b0e v-if="error" class="auth-error" role="alert">Keluar gagal: {{ error }}</p><p data-v-ui-43f34b0e v-if="profileError" class="auth-error" role="alert">Profil: {{ profileError }}</p><p data-v-ui-43f34b0e v-if="session.themeError" class="auth-error" role="alert">Pengaturan tema: {{ session.themeError }}</p><div data-v-ui-43f34b0e class="menu-card relative min-w-[0] p-[14px] [border:1px_solid_var(--line)] rounded-[8px] bg-(--surface)"><RouterView v-slot="{ Component, route: menuRoute }"><KeepAlive :max="20"><CachedMenuPage v-if="Component" :key="menuRoute.path" :component="Component" :path="menuRoute.path" /></KeepAlive></RouterView></div></main>
     </div>
   </div>
 </template>

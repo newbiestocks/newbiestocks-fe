@@ -9,9 +9,11 @@ import ChartPeriodFilter from '../components/charts/ChartPeriodFilter.vue'
 import ChartEmptyState from '../components/charts/ChartEmptyState.vue'
 import ChartLoadingState from '../components/charts/ChartLoadingState.vue'
 import ImportAlerts from '../components/market/ImportAlerts.vue'
+import DataStatus from '../components/market/DataStatus.vue'
 import { eodComparison, getBeiEodDates, getBeiEodPage, getLatestBeiEod, getStockHistory } from '../services/market'
 
 const session = useSessionStore()
+const dataStatus = ref(null)
 const marketRows = ref([])
 const chartRows = ref([])
 const ihsgRows = ref([])
@@ -256,7 +258,7 @@ async function loadDashboard() {
   state.value = 'ready'
 }
 onMounted(loadDashboard)
-function refreshDashboard() { invalidatePage('/'); return loadDashboard() }
+function refreshDashboard() { invalidatePage('/'); return Promise.all([loadDashboard(), dataStatus.value?.load()]) }
 </script>
 
 <template>
@@ -361,5 +363,6 @@ function refreshDashboard() { invalidatePage('/'); return loadDashboard() }
 
     </div>
     <p data-v-ui-52e31af6 v-if="profileError" class="dash-error text-(--error) text-[.8rem]" role="alert">Profil: {{ profileError }}</p>
+    <DataStatus v-if="session.can('market.view')" ref="dataStatus" />
   </section>
 </template>

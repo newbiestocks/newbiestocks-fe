@@ -4,7 +4,7 @@ import { invalidateQueries, queryVersion } from './queryCache.js'
 const groups = {
   '/': ['market', 'portfolio', 'favorites', 'system', 'settings'],
   '/stocks': ['market', 'favorites'],
-  '/fundamental': ['market', 'settings'],
+  '/fundamental': ['market', 'settings', 'issuer-classifications'],
   '/screener': ['market'],
   '/portfolios': ['portfolio', 'market'],
   '/risk': ['risk', 'settings'],

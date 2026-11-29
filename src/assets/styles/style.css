@@ -780,41 +780,74 @@ footer {
   @apply leading-[1.4];
   @apply [overflow-wrap:anywhere];
 }
-.admin-users li {
-  @apply grid;
-  @apply gap-[12px];
-  @apply [border-top:1px_solid_var(--line)];
-  @apply p-[18px_0];
+.administration-page .panel,
+.source-settings-page .panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
-.admin-users li > div {
-  @apply grid;
-  @apply gap-[6px];
-  @apply min-w-[0];
-  @apply [overflow-wrap:anywhere];
+.administration-page .market-panel-heading + .market-table-wrap,
+.source-settings-page .market-panel-heading + .market-table-wrap {
+  margin-top: 16px;
 }
-.admin-users small {
-  @apply text-(--muted);
+.administration-page .market-table-wrap,
+.source-settings-page .market-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
-.admin-users fieldset {
-  @apply [border:1px_solid_var(--line)];
-  @apply rounded-[8px];
-  @apply flex;
-  @apply items-center;
-  @apply flex-wrap;
-  @apply gap-[12px];
-  @apply p-[12px];
+.source-settings-form,
+.admin-form-actions,
+.role-editor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
-.admin-users label {
-  @apply flex;
-  @apply gap-[5px];
-  @apply items-center;
+.source-settings-form {
+  align-items: end;
 }
-.admin-users .action {
-  @apply bg-(--blue);
-  @apply text-(--button-text);
-  @apply p-[8px_12px];
-  @apply rounded-[8px];
-  @apply [text-decoration:none];
+.source-settings-form > label {
+  display: grid;
+  gap: 6px;
+  flex: 0 1 360px;
+  min-width: 0;
+  width: 100%;
+  color: var(--muted);
+}
+.admin-role-options {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 260px;
+  width: 100%;
+}
+.admin-role-options small {
+  grid-column: 1 / -1;
+  max-width: 320px;
+  white-space: normal;
+  color: var(--muted);
+}
+.role-editor {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.role-editor-header {
+  justify-content: space-between;
+}
+.admin-form-actions,
+.admin-review-note {
+  margin-top: 12px;
+}
+.role-editor .admin-review-note {
+  display: grid;
+  gap: 6px;
 }
 .role-editor fieldset {
   @apply [border:1px_solid_var(--line)];
@@ -822,7 +855,8 @@ footer {
   @apply mt-[12px];
   @apply p-[14px];
   @apply grid;
-  @apply grid-cols-[repeat(auto-fit,minmax(190px,1fr))];
+  @apply grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))];
+  min-width: 0;
   @apply gap-[12px];
 }
 .role-editor label {
@@ -836,13 +870,6 @@ footer {
   @apply text-(--muted);
   @apply mt-[4px];
 }
-.role-editor .action {
-  @apply bg-(--blue);
-  @apply text-(--button-text);
-  @apply p-[8px_12px];
-  @apply rounded-[8px];
-  @apply [text-decoration:none];
-}
 
 .equity-chart {
   @apply max-w-[760px];
@@ -855,7 +882,7 @@ footer {
   @apply [border:1px_solid_var(--line)];
   @apply rounded-[10px];
 }
-.admin-users fieldset:disabled {
+.admin-role-options:disabled {
   @apply opacity-[.6];
 }
 /* Navigasi banyak menu tetap dapat diakses pada viewport pendek. */
@@ -1073,6 +1100,12 @@ footer {
 .account-trigger:hover,
 .account-trigger[aria-expanded="true"] {
   @apply bg-(--accent-soft);
+}
+.account-trigger.account-trigger-avatar {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  flex: none;
 }
 .account-trigger:focus-visible {
   @apply [outline:2px_solid_var(--blue)];

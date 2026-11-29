@@ -1,10 +1,13 @@
 <script setup>
 import GlobalNotification from '../components/GlobalNotification.vue'
+import IssuerClassificationReview from '../components/fundamental/IssuerClassificationReview.vue'
+import { useSessionStore } from '../stores/session'
 import { computed, onMounted } from 'vue'
 import BaseSelect from '../components/BaseSelect.vue'
 import FundamentalMetricTable from '../components/fundamental/FundamentalMetricTable.vue'
 import { useFundamentals } from '../composables/useFundamentals'
 import { fundamentalTime, fundamentalValue } from '../shared/fundamental'
+const session = useSessionStore()
 const { form, applied, sources, sourceState, sourceError, rows, summary, scores, offset,
   state, error, hasMore, canSearch, loadSources, load, resetForm, retry } = useFundamentals()
 const categoryLabels = { profitability: 'Profitabilitas', growth: 'Pertumbuhan', solvency: 'Solvabilitas', valuation: 'Valuasi' }
@@ -111,5 +114,6 @@ onMounted(loadSources)
         <BaseButton type="button" :disabled="!hasMore" class="border border-(--line) no-underline disabled:opacity-50" @click="load(false, offset + 20)">Berikutnya</BaseButton>
       </nav>
     </section>
+    <IssuerClassificationReview v-if="session.can('issuer.classification.manage')" />
   </section>
 </template>
